@@ -1,5 +1,5 @@
 [build-system]
-requires = ["editables==0.6", "hatchling==1.32.4"]
+requires = ["editables==0.6", "hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -13,25 +13,25 @@ authors = [{ name = "slicedearth" }]
 dependencies = [
   "beautifulsoup4==4.15.0",
   "defusedxml==0.7.1",
-  "httpx==0.28.1",
+  "httpx==0.29.0",
   "httpcore==1.0.9",
   "openpyxl==3.1.5",
-  "pdfplumber==0.11.10",
-  "pydantic==2.14.0",
-  "PyYAML==6.0.3",
-  "typer==0.27.3",
+  "pdfplumber==0.11.11",
+  "pydantic==2.14.4",
+  "PyYAML==6.0.4",
+  "typer==0.29.3",
 ]
 
 [project.optional-dependencies]
 dev = [
-  "click==8.5.0",
-  "hypothesis==6.168.5",
-  "mypy==2.4.0",
+  "click==8.5.1",
+  "hypothesis==6.170.17",
+  "mypy==2.4.1",
   "pip-audit==2.10.1",
-  "pytest==9.1.1",
+  "pytest==9.2.0",
   "pytest-cov==7.1.0",
   "respx==0.23.1",
-  "ruff==0.17.0",
+  "ruff==0.17.6",
   "types-PyYAML==6.0.12.20260906",
 ]
 
