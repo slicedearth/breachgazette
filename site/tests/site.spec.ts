@@ -90,9 +90,9 @@ test("source coverage exposes record units and comparison boundaries", async ({ 
 
 test("source information pages share clear local navigation", async ({ page }) => {
   const pages = [
-    ["/source-coverage/", "Compare sources", "Compare sources"],
-    ["/sources/", "Source policies", "Source policies"],
-    ["/source-health/", "Update status", "Update status"],
+    ["/source-coverage/", "Compare sources", "Compare sources Meaning and comparability"],
+    ["/sources/", "Source policies", "Source policies Thresholds, rights, and limits"],
+    ["/source-health/", "Update status", "Update status Freshness and collection"],
   ] as const;
 
   for (const [path, heading, currentLink] of pages) {

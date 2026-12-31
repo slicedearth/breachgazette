@@ -1,7 +1,9 @@
 version: 2
 updates:
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /
+    allow:
+      - dependency-type: all
     schedule:
       interval: weekly
       day: monday
@@ -9,6 +11,9 @@ updates:
       timezone: Australia/Melbourne
     open-pull-requests-limit: 5
     groups:
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
       python-minor-and-patch:
         patterns:
           - "*"
@@ -24,7 +29,12 @@ updates:
       timezone: Australia/Melbourne
     open-pull-requests-limit: 5
     groups:
+      site-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        exclude-patterns: ["@playwright/test", "playwright", "playwright-core"]
       site-minor-and-patch:
+        exclude-patterns: ["@playwright/test", "playwright", "playwright-core"]
         patterns:
           - "*"
         update-types:
@@ -43,6 +53,9 @@ updates:
       timezone: Australia/Melbourne
     open-pull-requests-limit: 5
     groups:
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
       actions-minor-and-patch:
         patterns:
           - "*"

@@ -86,6 +86,7 @@ and [data dictionary](docs/data-dictionary.md) for the complete model.
 Requirements:
 
 - Python 3.12 or later
+- uv 0.14
 - Node.js 24
 - npm 11
 
@@ -94,18 +95,18 @@ The deployed site remains static and has no operating-system requirement for vis
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip==26.2.1
-.venv/bin/pip install -r requirements.lock
+.venv/bin/python scripts/lock_python.py --export .venv/requirements.txt
+.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r .venv/requirements.txt
 .venv/bin/pip install -e . --no-deps --no-build-isolation
 .venv/bin/python scripts/lock_python.py --check-installed
 cd site
-npm ci
+npm ci --ignore-scripts
 ```
 
-Regenerate `requirements.lock` in a fresh isolated Python 3.12 environment with
-`.venv/bin/python scripts/lock_python.py`.
-Use `--constraints requirements.lock` for a focused reviewed update to retain
-unchanged build and transitive pins.
+Commit `uv.lock` alongside Python dependency changes. Run `uv lock` after editing
+`pyproject.toml`, or `uv lock --upgrade-package NAME` for a targeted update.
+The [dependency policy](docs/dependency-policy.md) describes automatic updates,
+the checks required to merge them and which changes need review.
 
 Built wheels include the source-policy, monitoring, retention and regulatory
 catalogues required by the CLI. An installed package loads these immutable

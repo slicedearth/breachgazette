@@ -16,7 +16,9 @@ Run:
 .venv/bin/ruff check .
 .venv/bin/mypy src
 .venv/bin/pytest --cov=breachgazette --cov-report=term-missing --cov-fail-under=80
-.venv/bin/pip-audit -r requirements.lock
+.venv/bin/python scripts/lock_python.py --export .venv/requirements.txt
+.venv/bin/python scripts/lock_python.py --check-installed
+.venv/bin/pip-audit --require-hashes --disable-pip -r .venv/requirements.txt
 cd site
 npm ci --ignore-scripts
 npm run check

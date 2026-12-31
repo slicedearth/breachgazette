@@ -35,14 +35,21 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.lock
+          cache-dependency-path: uv.lock
+      - name: Set up the lockfile exporter
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          require-checksums: true
+          enable-cache: false
       - name: Install locked dependencies
         run: |
-          python -m pip install -r requirements.lock
+          python scripts/lock_python.py --export "$RUNNER_TEMP/requirements.txt"
+          python -m pip install --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/requirements.txt"
           python -m pip install --no-deps --no-build-isolation -e .
       - name: Inspect fixed source
         id: inspect
