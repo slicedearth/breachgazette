@@ -17,6 +17,7 @@ from breachgazette.clients.ipc_nsw import (
     EXPECTED_TABLE_METRICS,
     NswAggregateAdapter,
     NswPublicNotificationsAdapter,
+    _sector_rows,
 )
 from breachgazette.clients.oaic import (
     EXPECTED_SHEETS,
@@ -750,6 +751,29 @@ def test_typed_asset_exception_does_not_exempt_source_text() -> None:
     assert audit_public_value({"asset": asset}, record_identity="source")
     manifest["partitions"][0]["asset"] = "=unsafe"
     assert audit_public_value(manifest, record_identity="manifest")
+
+
+def test_nsw_split_labels_preserve_canonical_metrics_and_reject_partial_rows() -> None:
+    table = [
+        ["", None, None, *EXPECTED_SECTORS],
+        ["Number of notifications", None, None, "12", "4", "3", "0", "19"],
+        ["% of data breaches caused by human error", None, None, "50%", "25%", "0%", "N/A", "37%1"],
+        ["", "% of data", "", "50%", "75%", "100%", "N/A", "63%2"],
+        *[
+            [None, part, None, *([None] * 5)]
+            for part in ("breaches", "caused by", "criminal or", "malicious", "attack")
+        ],
+        ["% of data breaches with multiple causes", None, None, "0%", "0%", "0%", "N/A", "0%"],
+        ["Number of affected individuals", None, None, "1,234", "15", "10", "N/A", "1,259"],
+    ]
+    rows = _sector_rows(table)
+    assert tuple(rows) == EXPECTED_TABLE_METRICS
+    assert rows["Percent caused by criminal or malicious attack"] == table[3][3:]
+    for index, column, value in ((4, 1, "incidents"), (4, 4, "5%"), (3, 6, ""), (3, 4, "101%")):
+        changed = [row.copy() for row in table]
+        changed[index][column] = value
+        with pytest.raises(SourceClientError, match="metric"):
+            _sector_rows(changed)
 
 
 @pytest.mark.parametrize("change", ["reorder", "label", "duplicate", "unit"])

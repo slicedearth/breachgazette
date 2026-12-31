@@ -210,9 +210,48 @@ def _cell_value(text: str) -> tuple[int | None, str, ValueState]:
     return int(normalized), "count", ValueState.PRESENT
 
 
+def _sector_rows(table: list[list[str | None]]) -> dict[str, list[str]]:
+    if not table or any(len(row) != 8 for row in table):
+        raise SourceClientError("NSW sector table metric width changed")
+    header = tuple(normalize_text(cell or "", maximum=100) for cell in table[0][3:])
+    if header != EXPECTED_SECTORS:
+        raise SourceClientError("NSW sector table headers changed")
+
+    # The page 5 grid can split a single label across otherwise empty rows.
+    # A continuation must reconstruct one of the reviewed labels in full.
+    rows: list[tuple[str, list[str]]] = []
+    for row in table[1:]:
+        label = normalize_text(" ".join(cell or "" for cell in row[:3]), maximum=300)
+        cells = [normalize_text(cell or "", maximum=100) for cell in row[3:]]
+        if not label or (not all(cells) and (any(cells) or not rows)):
+            raise SourceClientError("NSW sector table metric is incomplete")
+        if not any(cells):
+            previous, values = rows[-1]
+            rows[-1] = (normalize_text(f"{previous} {label}", maximum=300), values)
+        else:
+            rows.append((label, cells))
+
+    result: dict[str, list[str]] = {}
+    for label, values in rows:
+        metric = label.replace("% of data breaches ", "Percent ", 1)
+        if metric not in EXPECTED_TABLE_METRICS or metric in result:
+            raise SourceClientError("NSW sector table metric labels changed or duplicated")
+        percent = metric.startswith("Percent ")
+        pattern = r"\d{1,3}%\d*" if percent else r"(?:\d+|\d{1,3}(?:,\d{3})+)"
+        for cell in values:
+            if cell == "N/A":
+                continue
+            if not re.fullmatch(pattern, cell) or (percent and int(cell.split("%")[0]) > 100):
+                raise SourceClientError("NSW sector table metric units or values changed")
+        result[metric] = values
+    if set(result) != set(EXPECTED_TABLE_METRICS):
+        raise SourceClientError("NSW sector table metric layout changed")
+    return result
+
+
 class NswAggregateAdapter:
     source_id = "nsw_mndb_aggregate"
-    adapter_version = "1.0"
+    adapter_version = "1.1"
     normalization_version = "1.0"
     max_records = 25
 
@@ -284,28 +323,7 @@ class NswAggregateAdapter:
             extracted_tables = pdf_page.extract_tables()
             if not extracted_tables:
                 raise SourceClientError("NSW reviewed sector table was not detected")
-            table = extracted_tables[0]
-        header = [normalize_text(str(cell or ""), maximum=100) for cell in table[0][3:8]]
-        if tuple(header) != EXPECTED_SECTORS:
-            raise SourceClientError("NSW sector table headers changed")
-        numeric_rows: dict[str, list[str]] = {}
-        for row in table[1:]:
-            values = [normalize_text(str(cell or ""), maximum=100) for cell in row[3:8]]
-            if (
-                any(re.fullmatch(r"(?:N/A|[\d,]+%?\d*)", value) for value in values)
-                and len(values) == 5
-                and all(values)
-            ):
-                metric = normalize_text(" ".join(str(cell or "") for cell in row[:3]), maximum=300)
-                if metric not in EXPECTED_TABLE_METRICS or metric in numeric_rows:
-                    raise SourceClientError("NSW sector table metric labels changed or duplicated")
-                expected_unit = "percent" if metric.startswith("Percent ") else "count"
-                for raw_cell in values:
-                    if raw_cell != "N/A" and _cell_value(raw_cell)[1] != expected_unit:
-                        raise SourceClientError("NSW sector table metric units changed")
-                numeric_rows[metric] = values
-        if len(numeric_rows) != len(EXPECTED_TABLE_METRICS):
-            raise SourceClientError("NSW sector table row layout changed")
+            numeric_rows = _sector_rows(extracted_tables[0])
 
         records: list[RecordProvenance] = []
         for metric in EXPECTED_TABLE_METRICS:
