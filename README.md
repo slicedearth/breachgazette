@@ -209,7 +209,8 @@ incidents or legal findings.
 The scheduled workflow is implemented but disabled by default. It runs only
 after the repository variable `BREACHGAZETTE_SCHEDULE_ENABLED` is explicitly set
 to `true`. Manual runs default to dry-run behavior unless
-`persist_private_state` is selected.
+`persist_private_state` is selected. A temporary outage during collection can
+trigger another attempt on either of the following two days.
 
 Every run invokes the same tested candidate transaction used locally, writes a
 sanitized source-ID/status/count job summary, uploads only the non-sensitive

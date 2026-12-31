@@ -3,6 +3,7 @@ name: Scheduled private update
 on:
   schedule:
     - cron: "23 17 * * 1"
+    - cron: "23 17 * * 2,3"
   workflow_dispatch:
     inputs:
       persist_private_state:
@@ -20,10 +21,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
+  token-reminder:
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || vars.BREACHGAZETTE_SCHEDULE_ENABLED == 'true')
+      github.repository == 'slicedearth/breachgazette' && github.event.schedule == '23 17 * * 1' &&
+      vars.NETLIFY_TOKEN_EXPIRES_ON != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Check the deployment token renewal date
+        env:
+          EXPIRY: ${{ vars.NETLIFY_TOKEN_EXPIRES_ON }}
+        run: |
+          if ! [[ "$EXPIRY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] ||
+             ! expiry_epoch="$(date -u -d "$EXPIRY" +%s)"; then
+            echo "::error::Set NETLIFY_TOKEN_EXPIRES_ON to a valid date (YYYY-MM-DD)."
+            exit 1
+          fi
+          if (( expiry_epoch <= $(date -u -d '+15 days' +%s) )); then
+            echo "::error::Renew the Netlify production token and update its expiry date."
+            exit 1
+          fi
+
+  recovery:
+    if: >-
+      github.ref == 'refs/heads/main' && github.event.schedule == '23 17 * * 2,3' &&
+      vars.BREACHGAZETTE_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      retry: ${{ steps.review.outputs.retry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check the last scheduled collection
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/recovery.mjs
+
+  update:
+    needs: recovery
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (vars.BREACHGAZETTE_SCHEDULE_ENABLED == 'true' &&
+        (github.event.schedule == '23 17 * * 1' ||
+         (needs.recovery.result == 'success' && needs.recovery.outputs.retry == 'true'))))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -89,9 +134,18 @@ jobs:
       - name: Verify and promote an isolated candidate
         id: update_cycle
         continue-on-error: true
-        run: >-
-          breachgazette update-cycle --data-root .private-production-data --promote --json
-          --attempt-report "$RUNNER_TEMP/breachgazette-attempt.json"
+        run: |
+          breachgazette update-cycle --data-root .private-production-data --promote --json \
+            --attempt-report "$RUNNER_TEMP/breachgazette-attempt.json" || {
+              status=$?
+              if test "$status" -eq 75; then
+                echo 'transient=true' >> "$GITHUB_OUTPUT"
+              fi
+              exit "$status"
+            }
+      - name: Record temporary source outage
+        if: steps.update_cycle.outcome == 'failure' && steps.update_cycle.outputs.transient == 'true'
+        run: echo "Temporary source outage. No candidate was promoted." >> "$GITHUB_STEP_SUMMARY"
       - name: Write sanitized operator summary
         if: always()
         continue-on-error: true
@@ -166,11 +220,10 @@ jobs:
     name: Publish verified private state
     needs: update
     if: >-
-      needs.update.result == 'success' &&
+      !cancelled() && needs.update.result == 'success' &&
       (github.event_name == 'schedule' || inputs.persist_private_state)
     uses: ./.github/workflows/netlify.yml
     with:
       data_ref: ${{ needs.update.outputs.data_ref }}
     secrets:
       BREACHGAZETTE_STATE_APP_PRIVATE_KEY: ${{ secrets.BREACHGAZETTE_STATE_APP_PRIVATE_KEY }}
-      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}

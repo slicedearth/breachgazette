@@ -9,6 +9,7 @@ from typing import Annotated, Any
 
 import typer
 
+from breachgazette.clients.base import SourceClientError, TransientSourceError
 from breachgazette.contracts import NormalizedNotification, RegulatoryAction
 from breachgazette.entities import (
     alias_decision_id,
@@ -286,16 +287,21 @@ def update_cycle_command(
     attempt_history: Annotated[Path | None, typer.Option("--attempt-history")] = None,
     json_output: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
-    _emit(
-        run_update_cycle(
+    try:
+        result = run_update_cycle(
             data_root=_data_root(data_root),
             sources=source,
             promote=promote,
             attempt_report=attempt_report,
             attempt_history=attempt_history,
-        ),
-        json_output=json_output,
-    )
+        )
+    except TransientSourceError:
+        typer.echo("Official source temporarily unavailable. No candidate promoted.", err=True)
+        raise typer.Exit(code=75) from None
+    except SourceClientError:
+        typer.echo("Source check failed. Review the sanitised attempt report.", err=True)
+        raise typer.Exit(code=1) from None
+    _emit(result, json_output=json_output)
 
 
 @app.command("attempt-summary")

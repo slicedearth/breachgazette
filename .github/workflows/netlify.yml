@@ -16,7 +16,8 @@ on:
       BREACHGAZETTE_STATE_APP_PRIVATE_KEY:
         required: true
       NETLIFY_AUTH_TOKEN:
-        required: true
+        description: Resolved from the protected production environment
+        required: false
   workflow_run:
     workflows:
       - CI
