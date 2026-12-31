@@ -3,8 +3,11 @@
 ## Publication authority and analysis baselines
 
 Production publication uses only the current protected `main` revision. The
-latest CI run for that revision must have completed successfully on a push to
-`main`, with both repository identities matching this repository. Manual and
+latest push CI for that revision must have succeeded with both repository
+identities matching this repository. A merge by the built-in Actions token
+does not start push workflows. Only in the absence of push evidence, the
+same CI workflow may qualify through the [verified dependency merge
+event](dependency-policy.md#automatic-merges) for that exact revision. Manual and
 scheduled publication use the same policy as automatic publication. A release
 tag, feature-branch run or successful pull-request check is insufficient.
 The check is repeated immediately before deployment and private-state persistence
@@ -13,7 +16,8 @@ API failures stop publication. A later main push can still race a completed chec
 the checks do not provide a transaction across independent hosting services.
 
 CodeQL retains its CI and standalone configuration identities for Python and
-JavaScript/TypeScript. Both invocations run on main pushes and pull requests,
+JavaScript/TypeScript. Both invocations run on main pushes, automated
+dependency merges and pull requests,
 using separate concurrency groups and explicit historical category names.
 This compatibility arrangement refreshes retained baselines without deleting
 analysis history or changing required CI check names. It performs two analyses
