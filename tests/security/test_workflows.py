@@ -92,7 +92,20 @@ def test_every_python_install_uses_the_same_hashed_lock() -> None:
             continue
         installs.append(file.name)
         assert "cache-dependency-path: uv.lock" in text
-        assert "require-checksums: true" in text
+        exporters = [
+            step["with"]
+            for job in yaml.safe_load(text)["jobs"].values()
+            for step in job.get("steps", [])
+            if step.get("uses", "").startswith("astral-sh/setup-uv@")
+        ]
+        assert len(exporters) == 1, file.name
+        exporter = exporters[0]
+        assert exporter["require-checksums"] is True
+        # uv-x86_64-unknown-linux-gnu.tar.gz, not the uncompressed binary.
+        assert (exporter["version"], exporter.get("checksum")) == (
+            "0.14.0",
+            "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
+        ), file.name
         assert 'scripts/lock_python.py --export "$RUNNER_TEMP/requirements.txt"' in text
         assert '--only-binary=:all: --require-hashes -r "$RUNNER_TEMP/requirements.txt"' in text
     assert len(installs) == 5
