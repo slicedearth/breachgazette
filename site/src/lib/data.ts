@@ -1,3 +1,4 @@
+import { noticeOrder } from "./noticeDate";
 import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import {
@@ -133,16 +134,6 @@ export function getSearchPartition(id: string): SearchPartition {
 
 let notificationCache: Notification[] | undefined;
 
-function latestSourceDate(notification: Notification): string {
-  return (
-    notification.dates
-      .map((item) => item.normalized_date)
-      .filter((value): value is string => Boolean(value))
-      .sort()
-      .at(-1) ?? "0001-01-01"
-  );
-}
-
 export function getAllNotifications(): Notification[] {
   ensureDataDirectory();
   if (notificationCache) return notificationCache;
@@ -155,10 +146,6 @@ export function getAllNotifications(): Notification[] {
       `notification partitions contain ${notifications.length} records; expected ${manifest.record_count}`,
     );
   }
-  notificationCache = notifications.sort(
-    (left, right) =>
-      latestSourceDate(right).localeCompare(latestSourceDate(left)) ||
-      right.source_record_id.localeCompare(left.source_record_id),
-  );
+  notificationCache = notifications.sort(noticeOrder);
   return notificationCache;
 }

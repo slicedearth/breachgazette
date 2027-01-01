@@ -77,7 +77,7 @@ for (const entry of ["input", "hash"] as const) {
         });
       }
       await expect(page.locator("[data-result-count]")).toHaveText(
-        "Source date from must be on or before source date to.",
+        "Notice date from must be on or before notice date to.",
       );
       await expect(page.locator("[data-export-results]")).toBeDisabled();
       await expect(results).not.toHaveAttribute("aria-busy", "true");
@@ -156,8 +156,10 @@ test("Python routing assets have no false negatives under the browser predicate"
   await page.locator('[name="date_from"]').fill("2025-12-01");
   await page.locator('[name="date_to"]').fill("2025-12-31");
   await expect(page.locator("[data-result-count]")).toContainText(
-    "11 matching source records",
+    "0 matching source records",
   );
+  await page.locator('[name="date_to"]').fill("2026-01-10");
+  await expect(page.locator("[data-result-count]")).toContainText("11 matching source records");
 });
 
 test("population bands and export cover every reviewed boundary", async ({

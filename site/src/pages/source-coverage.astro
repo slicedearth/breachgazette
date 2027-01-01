@@ -1,4 +1,6 @@
 ---
+import { noticeDate } from "../lib/noticeDate";
+import Freshness from "../components/Freshness.astro";
 import Hero from "../components/Hero.astro";
 import SourceInformationNav from "../components/SourceInformationNav.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -18,7 +20,7 @@ const healthBySource = new Map(
 const notificationDates = (sourceId: string) =>
   notifications
     .filter((record) => record.source_id === sourceId)
-    .flatMap((record) => record.dates.map((item) => item.normalized_date))
+    .map(noticeDate)
     .filter((value): value is string => Boolean(value));
 
 const coveragePeriod = (sourceId: string): string => {
@@ -125,7 +127,7 @@ const countries = new Set(implemented.map((policy) => policy.country));
                     {policy.name}
                   </a>
                   <small class="coverage-table__status">
-                    {policy.implemented ? label(health?.status ?? "not monitored") : "Deferred"}
+                    {policy.implemented ? <Freshness source={health}/> : "Deferred"}
                   </small>
                 </th>
                 <td data-label="Jurisdiction">{policy.country}<br /><small>{policy.jurisdiction}</small></td>

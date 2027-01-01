@@ -1,4 +1,5 @@
 ---
+import Freshness from "../components/Freshness.astro";
 import Hero from "../components/Hero.astro";
 import SourceInformationNav from "../components/SourceInformationNav.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -19,15 +20,12 @@ const healthHistory = publication.source_health_history.snapshots;
   <Hero
     eyebrow="Collection status"
     title="Update status"
-    intro="When each source was last collected, how old its snapshot is and whether the update passed its checks. These results describe the edition you are reading."
-    warning="Healthy means the pipeline completed its checks. It does not establish that an official source is factually complete."
+    intro="Snapshot age is measured from the last completed collection."
   />
   <SourceInformationNav />
   <section class="section shell">
     <p class="notice">
-      {sources.filter((source) => source.status === "healthy").length} of {sources.length} implemented sources are healthy.
-      The configured collection schedule is <code>{publication.source_health.schedule_utc}</code> (UTC).
-      This page describes the published snapshot, not whether the scheduler is currently running or paused.
+      At publication on {date(publication.generated_at)}, {sources.filter((source) => source.status === "healthy").length} of {sources.length} sources passed collection checks.
     </p>
     <div class="table-wrap" tabindex="0" aria-label="Source health table">
       <table>
@@ -40,9 +38,9 @@ const healthHistory = publication.source_health_history.snapshots;
                   {sourceName(source.source_id)}
                 </a>
               </th>
-              <td data-label="Status"><span class="pill">{label(source.status)}</span></td>
+              <td data-label="Status"><span class="pill"><Freshness source={source}/></span></td>
               <td data-label="Records">{source.record_count.toLocaleString()}</td>
-              <td data-label="Snapshot age">{source.snapshot_age_hours === null ? "Not available" : `${source.snapshot_age_hours.toLocaleString()} hours`}</td>
+              <td data-label="Snapshot age"><Freshness source={source} age/></td>
               <td data-label="Freshness limit">{source.stale_after_hours.toLocaleString()} hours</td>
               <td data-label="Last successful update">{date(source.last_successful_update)}</td>
             </tr>
@@ -52,11 +50,7 @@ const healthHistory = publication.source_health_history.snapshots;
     </div>
     <div class="section-head">
       <h2>Recent collection history</h2>
-      <p>
-        Showing {healthHistory.length.toLocaleString()} of at most{" "}
-        {publication.source_health_history.maximum_snapshots.toLocaleString()} retained
-        snapshots. Private checksums and diagnostic reasons are excluded.
-      </p>
+      <p>{healthHistory.length} editions</p>
     </div>
     <div class="table-wrap" tabindex="0" aria-label="Bounded source health history table">
       <table>
@@ -96,14 +90,10 @@ const healthHistory = publication.source_health_history.snapshots;
         </tbody>
       </table>
     </div>
-    <ul class="table-note">
-      {publication.source_health_history.limitations.map((limitation) => (
-        <li>{limitation}</li>
-      ))}
-    </ul>
+
     <div class="section-head">
       <h2>Publication evidence</h2>
-      <p>Revision, acceptance, and checkpoint values come from the complete source snapshot used by this publication.</p>
+
     </div>
     <div class="grid source-evidence-grid">
       {sources.map((source) => {

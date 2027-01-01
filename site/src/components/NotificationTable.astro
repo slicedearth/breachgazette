@@ -1,4 +1,5 @@
 ---
+import { noticeDate } from "../lib/noticeDate";
 import { date, label } from "../lib/format";
 import type { Notification } from "../lib/types";
 
@@ -9,9 +10,6 @@ interface Props {
 }
 const { records, limit = 50, showSummary = true } = Astro.props;
 const visible = records.slice(0, limit);
-function observation(record: Notification): string | null {
-  return record.dates.find((item) => item.normalized_date)?.normalized_date ?? null;
-}
 function viewerHref(record: Notification): string {
   const recordId = encodeURIComponent(record.source_record_id);
   return `${import.meta.env.BASE_URL}latest/#query=${recordId}&record=${recordId}`;
@@ -25,7 +23,7 @@ function viewerHref(record: Notification): string {
         <th scope="col">Named entity</th>
         <th scope="col">Source role</th>
         <th scope="col">Jurisdiction</th>
-        <th scope="col">Source date</th>
+        <th scope="col">Notice date</th>
         <th scope="col">Publication level</th>
       </tr>
     </thead>
@@ -47,7 +45,7 @@ function viewerHref(record: Notification): string {
           </th>
           <td data-label="Source role">{label(record.named_entity.role)}</td>
           <td data-label="Jurisdiction">{record.jurisdiction}</td>
-          <td data-label="Source date">{date(observation(record))}</td>
+          <td data-label="Notice date">{date(noticeDate(record))}</td>
           <td data-label="Publication level">{label(record.publication_level)}</td>
         </tr>
       ))}

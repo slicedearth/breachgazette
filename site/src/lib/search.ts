@@ -1,3 +1,4 @@
+import { noticeDate } from "./noticeDate";
 import casefold from "../../../src/breachgazette/publish/search-casefold.json" with { type: "json" };
 import type {
   Notification,
@@ -136,6 +137,7 @@ export function matchesPartition(
   return queryMayMatch(partition, filters.query ?? "", manifest);
 }
 export function matchesRecord(record: Notification, filters: FilterState) {
+  const reported = noticeDate(record);
   return (
     queryTokens(filters.query ?? "").every((term) =>
       searchText(record).includes(term),
@@ -144,12 +146,9 @@ export function matchesRecord(record: Notification, filters: FilterState) {
     (!filters.regulator || record.regulator === filters.regulator) &&
     (!filters.source || record.source_id === filters.source) &&
     ((!filters.date_from && !filters.date_to) ||
-      record.dates.some(
-        (item) =>
-          Boolean(item.normalized_date) &&
-          (!filters.date_from || item.normalized_date! >= filters.date_from) &&
-          (!filters.date_to || item.normalized_date! <= filters.date_to),
-      )) &&
+      (reported !== null &&
+        (!filters.date_from || reported >= filters.date_from) &&
+        (!filters.date_to || reported <= filters.date_to))) &&
     (!filters.cause ||
       record.breach_cause?.normalized_label === filters.cause) &&
     (!filters.information ||

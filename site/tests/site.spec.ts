@@ -43,11 +43,9 @@ test("NSW register displays its rolling-window warning", async ({ page }) => {
 test("source health exposes freshness without claiming factual completeness", async ({ page }) => {
   await page.goto("/source-health/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Update status");
-  await expect(page.getByText(/not whether the scheduler is currently running or paused/)).toBeVisible();
-  await expect(page.getByText(/The active schedule|Collection mode is/)).toHaveCount(0);
-  await expect(page.getByText(/does not establish that an official source is factually complete/i)).toBeVisible();
+  await expect(page.getByText(/sources passed collection checks/)).toBeVisible();
   const table = page.locator('.table-wrap[aria-label="Source health table"] table');
-  await expect(table).toContainText("Healthy");
+  await expect(table).toContainText("Overdue");
   await expect(table).toContainText("OAIC NDB statistics");
   await expect(table).toContainText("NSW MNDB aggregate snapshot");
   await expect(table).not.toContainText("Oaic");
@@ -63,8 +61,6 @@ test("source health exposes freshness without claiming factual completeness", as
   await expect(history).toContainText("29 Dec 2025");
   await expect(history).toContainText("Needs attention");
   await expect(history).toContainText("Washington Attorney General breach notifications");
-  await expect(page.getByText(/Private checksums and diagnostic reasons are excluded/))
-    .toBeVisible();
   await page.getByRole("link", {
     name: "Washington Attorney General breach notifications",
   }).last().click();
@@ -996,7 +992,7 @@ test("full notification filters preserve source fields and population bands", as
   await page.locator('[name="date_from"]').fill("2026-01-03");
   await page.locator('[name="date_to"]').fill("2026-01-02");
   await expect(page.locator("[data-result-count]")).toContainText(
-    "Source date from must be on or before source date to",
+    "Notice date from must be on or before notice date to",
   );
   await page.locator('[name="date_from"]').fill("2026-01-02");
   await page.locator('[name="cause"]').selectOption("cyberattack");
@@ -1083,16 +1079,14 @@ test("publication identity and source corrections are readable and reproducible"
   await expect(page.getByRole("heading", {
     name: "Washington Attorney General breach notifications",
   })).toBeVisible();
-  await expect(page.getByText(
-    "The normalized source record changed between comparable snapshots.",
-  )).toBeVisible();
+  await expect(page.getByText(/Field details are unavailable/)).toBeVisible();
   await expect(page.getByRole("link", { name: "fixture-wa-1" })).toHaveAttribute(
     "href",
     "/notifications/fixture-wa-1/",
   );
+  await page.getByText("Source notes").click();
   await expect(page.getByText(/does not independently establish why/i)).toBeVisible();
-  await expect(page.getByText(/Showing the 1 most recently observed change of 1 retained event/)).toBeVisible();
-  await expect(page.getByText(/bounded to 250 events/)).toBeVisible();
+  await expect(page.getByText(/1 of 1 changes/)).toBeVisible();
 
   await page.goto("/notifications/fixture-wa-1/");
   await expect(page.getByRole("heading", {
