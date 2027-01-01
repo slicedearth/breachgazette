@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <title>Breach Gazette</title>
+  <path fill="#22241f" fill-rule="evenodd" d="M6 7h67v15C46 12 36 26 29 42L12 78l24-24c7-7 15-10 24-12l-15 9c12-3 22-5 28-4v35H6ZM13 15h24v4H13ZM13 24h15v4H13ZM40 64h25v4H40ZM31 73h34v4H31Z"/>
+  <path fill="#22241f" d="M13 86h65V48l7 3v39H13Z"/>
+  <path fill="#ac351c" d="m72 27 20 14-29-2Z"/>
+  <circle cx="58" cy="30" r="3.6" fill="#22241f"/>
+</svg>

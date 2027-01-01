@@ -781,3 +781,11 @@ def test_public_tree_audit_rejects_symbolic_links(tmp_path: Path) -> None:
     (public / "linked.txt").symlink_to(target)
     with pytest.raises(DataQualityError, match="symbolic links"):
         audit_public_tree(public)
+
+
+def test_public_tree_rejects_unreviewed_fonts(tmp_path: Path) -> None:
+    directory = tmp_path / "fonts"
+    directory.mkdir()
+    (directory / "newsreader-latin-500.woff2").write_bytes(b"wrong")
+    with pytest.raises(DataQualityError, match="unrecognised font"):
+        audit_public_tree(tmp_path)
