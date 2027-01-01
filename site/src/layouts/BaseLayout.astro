@@ -1,5 +1,8 @@
 ---
 import "../styles/global.css";
+import "../styles/pages.css";
+import "../styles/register.css";
+import Icon from "../components/Icon.astro";
 
 interface Props {
   title: string;
@@ -11,7 +14,7 @@ interface Props {
 const {
   title,
   description,
-  section = "The public record",
+
   robots = "index,follow,max-image-preview:large",
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -29,143 +32,178 @@ const contentSecurityPolicy = [
   "script-src 'self'",
   "style-src 'self'",
   "worker-src 'none'",
-  ...(process.env.BREACHGAZETTE_TEST_BUILD === "1"
-    ? []
-    : ["upgrade-insecure-requests"]),
+  ...(process.env.BREACHGAZETTE_TEST_BUILD === "1" ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
-const isCurrent = (path: string) =>
-  Astro.url.pathname.startsWith(new URL(`${base}${path}`, Astro.site).pathname);
-const isJurisdiction = [
-  "jurisdictions/",
-  "australia/",
-  "united-states/",
-  "france/",
-  "netherlands/",
-  "united-kingdom/",
-]
-  .some((path) => isCurrent(path));
+const path = Astro.url.pathname.slice(base.length);
+const items = [
+  [
+    "",
+    "Notices",
+    /^(?:$|latest|notifications|corrections|organizations|relationships|united-states|australia\/public-notifications)/,
+  ],
+  [
+    "australia/regulatory-actions/",
+    "Regulatory actions",
+    /^(?:australia\/regulatory-actions|matters)/,
+  ],
+  [
+    "statistics/",
+    "Statistics",
+    /^(?:statistics|france|netherlands|united-kingdom|australia\/(?:nsw|$))/,
+  ],
+  ["sources/", "Sources", /^(?:source|jurisdictions)/],
+  [
+    "about/",
+    "About",
+    /^(?:about|methodology|limitations|data-quality|entity-resolution|privacy|security|legal-and-licensing|correction-process)/,
+  ],
+] as const;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
     <meta name="description" content={description} />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content={robots} />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content={contentSecurityPolicy}
-    />
+    <meta http-equiv="Content-Security-Policy" content={contentSecurityPolicy} />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" type="image/png" sizes="32x32" href={`${import.meta.env.BASE_URL}favicon-32.png`} />
+    <link
+      rel="preload"
+      href={base + "fonts/instrument-sans-latin-variable.woff2"}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href={`${import.meta.env.BASE_URL}favicon-32.png`}
+    />
     <link rel="apple-touch-icon" href={`${import.meta.env.BASE_URL}apple-touch-icon.png`} />
-    <link rel="alternate" type="application/atom+xml" title="Breach Gazette notifications" href={`${import.meta.env.BASE_URL}feeds/notifications.xml`} />
-    <link rel="alternate" type="application/atom+xml" title="Breach Gazette corrections" href={`${import.meta.env.BASE_URL}feeds/corrections.xml`} />
+    <link
+      rel="alternate"
+      type="application/atom+xml"
+      title="Breach Gazette notifications"
+      href={`${import.meta.env.BASE_URL}feeds/notifications.xml`}
+    />
+    <link
+      rel="alternate"
+      type="application/atom+xml"
+      title="Breach Gazette corrections"
+      href={`${import.meta.env.BASE_URL}feeds/corrections.xml`}
+    />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Breach Gazette" />
     <meta property="og:title" content={`${title} | Breach Gazette`} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL(`${import.meta.env.BASE_URL}og-card.png`, Astro.site)} />
+    <meta
+      property="og:image"
+      content={new URL(`${import.meta.env.BASE_URL}og-card.png`, Astro.site)}
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <title>{title} | Breach Gazette</title>
   </head>
   <body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header">
-      <div class="shell masthead">
-        <a class="brand" href={import.meta.env.BASE_URL}>
-          <img class="brand-mark" src={`${base}gazette-emblem.png`} width="80" height="80" alt="" />
-          <span class="brand-copy">
-            <span class="brand-title">Breach <span>Gazette</span></span>
-            <small>The public record, source by source.</small>
-          </span>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="mast">
+      <div class="wrap bar masthead">
+        <a class="logo brand" href={base} aria-label="Breach Gazette home">
+          <img src={base + "pressmark.svg"} alt="" width="58" height="58" />
+          <span>Breach <i>Gazette</i></span>
         </a>
-        <p class="masthead-note"><span>Independent index</span>Breach notifications<br />&amp; the sources behind them</p>
-        <button
-          class="nav-toggle"
-          type="button"
-          aria-controls="primary-navigation"
-          aria-expanded="false"
-          hidden
-        >
-          <span>Menu</span>
-          <span class="nav-toggle__icon" aria-hidden="true">
-            <span></span>
-            <span></span>
-            <span></span>
-          </span>
-        </button>
-        <nav id="primary-navigation" aria-label="Primary">
-          <a href={`${base}latest/`} aria-current={isCurrent("latest/") ? "page" : undefined}><span class="nav-index" aria-hidden="true">01</span> Notifications</a>
-          <a href={`${base}jurisdictions/`} aria-current={isJurisdiction ? "page" : undefined}><span class="nav-index" aria-hidden="true">02</span> Jurisdictions</a>
-          <a href={`${base}source-coverage/`} aria-current={isCurrent("source-coverage/") ? "page" : undefined}><span class="nav-index" aria-hidden="true">03</span> Compare sources</a>
-          <a href={`${base}sources/`} aria-current={isCurrent("sources/") ? "page" : undefined}><span class="nav-index" aria-hidden="true">04</span> Sources</a>
-          <a href={`${base}methodology/`} aria-current={isCurrent("methodology/") ? "page" : undefined}><span class="nav-index" aria-hidden="true">05</span> Methodology</a>
+        <nav id="nav" aria-label="Primary">
+          {
+            items.map(([href, name, active]) => (
+              <a href={base + href} aria-current={active.test(path) ? "page" : undefined}>
+                {name}
+              </a>
+            ))
+          }
         </nav>
+        <div class="tools">
+          <a
+            class="saved"
+            href={base + "saved/"}
+            aria-label="Saved notices and searches"
+            aria-current={path === "saved/" ? "page" : undefined}
+            ><Icon name="save" /><span>Saved</span><span id="saved-count"></span></a
+          >
+          <button hidden id="mode" aria-label="Use dark colours" title="Switch theme"
+            ><Icon name="moon" /></button
+          >
+          <button
+            hidden
+            id="menu"
+            class="nav-toggle"
+            aria-controls="nav"
+            aria-label="Menu"
+            aria-expanded="false"><Icon name="menu" /></button
+          >
+        </div>
       </div>
     </header>
-    <main id="main" tabindex="-1">
-      <div class="shell page-kicker"><span>{section}</span><span class="page-kicker__note" aria-hidden="true">Read the notice. Keep the context.</span></div>
-      <slot />
-    </main>
-    <footer>
-      <div class="shell footer-grid">
-        <div class="footer-colophon">
-          <p class="footer-title"><img src={`${base}gazette-emblem.png`} width="48" height="48" alt="" />Breach Gazette<span aria-hidden="true">.</span></p>
-          <p>Official sources, with their limits in view. Breach Gazette does not independently verify the events they report.</p>
-        </div>
-        <nav aria-label="Footer">
-          <a href={`${import.meta.env.BASE_URL}privacy/`}>Privacy</a>
-          <a href={`${import.meta.env.BASE_URL}security/`}>Security</a>
-          <a href={`${import.meta.env.BASE_URL}data/publication.json`}>Publication identity</a>
-          <a href={`${import.meta.env.BASE_URL}legal-and-licensing/`}>Legal and licensing</a>
-          <a href={`${import.meta.env.BASE_URL}limitations/`}>Limitations</a>
-        </nav>
-      </div>
+    <main id="main" tabindex="-1"><slot /></main>
+    <footer class="wrap">
+      <span>Breach Gazette</span>
+      <a href={base + "source-coverage/"}>Coverage</a>
+      <a href={base + "source-health/"}>Update status</a>
+      <a href={base + "organizations/"}>Organisations</a>
+      <a href={base + "feeds/"}>Feeds</a>
+      <a href={base + "privacy/"}>Privacy</a>
+      <a href={base + "security/"}>Security</a>
+      <a href={base + "legal-and-licensing/"}>Licensing</a>
+      <a href={base + "data/publication.json"}>Publication identity</a>
     </footer>
+    <div id="toast" role="status" hidden></div>
     <script>
-      const toggle = document.querySelector<HTMLButtonElement>(".nav-toggle");
-      const navigation = document.querySelector<HTMLElement>("#primary-navigation");
-      const mobileNavigation = window.matchMedia("(max-width: 760px)");
-
-      if (toggle && navigation) {
-        const setOpen = (open: boolean) => {
-          toggle.setAttribute("aria-expanded", String(open));
-          navigation.hidden = mobileNavigation.matches && !open;
-        };
-
-        const syncNavigation = () => {
-          toggle.hidden = !mobileNavigation.matches;
-          setOpen(false);
-        };
-
-        toggle.addEventListener("click", () => {
-          setOpen(toggle.getAttribute("aria-expanded") !== "true");
-        });
-
-        navigation.addEventListener("click", (event) => {
-          if (event.target instanceof HTMLAnchorElement && mobileNavigation.matches) {
-            setOpen(false);
-          }
-        });
-
-        document.addEventListener("keydown", (event) => {
-          if (
-            event.key === "Escape" &&
-            mobileNavigation.matches &&
-            toggle.getAttribute("aria-expanded") === "true"
-          ) {
-            setOpen(false);
-            toggle.focus();
-          }
-        });
-
-        mobileNavigation.addEventListener("change", syncNavigation);
-        syncNavigation();
+      import { readSetting, writeSetting, showSavedCount } from "../lib/saved";
+      const mode = document.querySelector<HTMLButtonElement>("#mode")!;
+      const toggle = document.querySelector<HTMLButtonElement>("#menu")!;
+      const nav = document.querySelector<HTMLElement>("#nav")!;
+      function theme(dark: boolean) {
+        document.documentElement.classList.toggle("night", dark);
+        mode.setAttribute("aria-label", dark ? "Use light colours" : "Use dark colours");
+        mode
+          .querySelector("use")!
+          .setAttribute(
+            "href",
+            import.meta.env.BASE_URL + "symbols.svg#i-" + (dark ? "sun" : "moon"),
+          );
       }
+      mode.hidden = false;
+      theme(readSetting("theme") === "dark");
+      mode.onclick = () => {
+        const night = !document.documentElement.classList.contains("night");
+        theme(night);
+        writeSetting("theme", night ? "dark" : "light");
+      };
+      showSavedCount();
+      window.addEventListener("pageshow", showSavedCount);
+      window.addEventListener("storage", showSavedCount);
+      const mobile = matchMedia("(max-width:980px)");
+      const menu = (open: boolean) => {
+        toggle.hidden = !mobile.matches;
+        nav.hidden = mobile.matches && !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        nav.classList.toggle("show", open);
+      };
+      menu(false);
+      mobile.addEventListener("change", () => menu(false));
+      toggle.onclick = () => menu(Boolean(nav.hidden));
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && mobile.matches && !nav.hidden) {
+          menu(false);
+          toggle.focus();
+        }
+      });
+      document.addEventListener("click", (e) => {
+        if (e.target instanceof Element && !e.target.closest(".mast")) menu(false);
+      });
     </script>
   </body>
 </html>

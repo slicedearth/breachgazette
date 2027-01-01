@@ -28,13 +28,11 @@ const recordEvents = publication.corrections.filter(
   <Hero
     eyebrow={`${record.jurisdiction} / ${policy.name}`}
     title={record.named_entity.source_name}
-    intro={record.named_entity.state === "present"
-      ? "The notifying entity was recorded by the source in the displayed role. The affected entity is not identified unless the source role says so."
-      : "The source does not publish a named entity for this row. Breach Gazette preserves that omission and does not create an organization identity."}
+    intro={record.named_entity.state === "present" ? record.jurisdiction+" · "+label(record.named_entity.role) : "No name published."}
     warning={record.register_window_state !== "not_applicable" ? "This record comes from a rolling public register. Disappearance is not evidence of remediation." : undefined}
   />
   <section class="section shell">
-    <div class="record-slip"><p><span class="eyebrow">Source record</span><code>{record.source_record_id}</code></p><a href={`${import.meta.env.BASE_URL}latest/`}>Back to notifications <span aria-hidden="true">↗</span></a></div>
+    <div class="record-slip"><p><span class="eyebrow">Source record</span> <code>{record.source_record_id}</code></p>{record.canonical_organization_id && <a href={import.meta.env.BASE_URL+"organizations/#"+record.canonical_organization_id}>Related notices and actions</a>}<a href={`${import.meta.env.BASE_URL}latest/`}>All notices <span aria-hidden="true">↗</span></a></div>
     <DefinitionGrid items={[
       { term: "Regulator or source", description: record.regulator },
       { term: "Jurisdiction", description: record.jurisdiction },
@@ -43,7 +41,7 @@ const recordEvents = publication.corrections.filter(
       { term: "Coverage type", description: label(record.coverage_type) },
       { term: "Reporting threshold", description: policy.source_threshold },
       { term: "Named entity role", description: label(record.named_entity.role) },
-      { term: "Affected population", description: record.affected_population?.count ?? label(record.affected_population?.state ?? "not_published") },
+      { term: "Affected population", description: record.affected_population?.count != null ? (record.affected_population.estimated?"Est. ":"")+record.affected_population.count.toLocaleString("en-AU")+" · "+record.affected_population.scope : label(record.affected_population?.state ?? "not_published") },
       { term: "Source revision", description: record.source_revision },
       { term: "First locally observed", description: date(record.local_first_observed_time) },
       { term: "Last locally observed", description: date(record.local_last_observed_time) },
@@ -52,8 +50,8 @@ const recordEvents = publication.corrections.filter(
     <div class="prose">
       <h2>Source dates</h2>
       <ul>{record.dates.map((item) => <li><strong>{label(item.meaning)}:</strong> {date(item.normalized_date)} <small>({item.raw_value ?? label(item.state)})</small></li>)}</ul>
-      <h2>Limitations</h2>
-      <ul>{[...policy.limitations, ...record.limitations].map((item) => <li>{item}</li>)}</ul>
+      <details><summary>Source limitations</summary>
+      <ul>{[...new Set([...policy.limitations, ...record.limitations])].map((item) => <li>{item}</li>)}</ul></details>
     </div>
     <div class="prose">
       <h2>Correction path</h2>

@@ -1,0 +1,142 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getSourceRevision } from "../lib/build";
+import { getPublication } from "../lib/data";
+import { compactNumber, date } from "../lib/format";
+
+const publication = getPublication();
+const checksum = publication.manifest.publication_checksum;
+const sourceRevision = getSourceRevision();
+const base = import.meta.env.BASE_URL;
+const metrics = [
+  ["Public notifications", publication.stats.public_notifications ?? 0, "latest/"],
+  [
+    "Anonymous notification rows",
+    publication.stats.anonymized_notification_rows ?? 0,
+    "jurisdictions/",
+  ],
+  ["Aggregate metrics", publication.stats.aggregate_metrics ?? 0, "statistics/"],
+  [
+    "Regulatory actions",
+    publication.stats.regulatory_actions ?? 0,
+    "australia/regulatory-actions/",
+  ],
+] as const;
+const changes = [
+  [
+    "First observed",
+    publication.update_digest.counts.records_first_observed,
+    "Not present in the previous comparable snapshot.",
+  ],
+  [
+    "Corrected",
+    publication.update_digest.counts.records_corrected,
+    "Source-backed fields have changed.",
+  ],
+  [
+    "Absent from a complete snapshot",
+    publication.update_digest.counts.records_absent_from_complete_snapshot,
+    "No longer listed. This is not evidence of remediation.",
+  ],
+  [
+    "Sources recovered",
+    publication.update_digest.counts.sources_recovered,
+    "Collection passed after an earlier recorded problem.",
+  ],
+] as const;
+---
+
+<BaseLayout
+  title="About Breach Gazette"
+  description="What the registers cover, how dates and names are matched, and what changed in this edition."
+>
+  <div class="shell">
+    <header class="intro">
+      <div>
+        <h1>About Breach Gazette</h1>
+        <p>Search public breach notices and follow regulatory decisions across jurisdictions.</p>
+      </div>
+    </header>
+    <aside class="edition-index" aria-labelledby="edition-index-title">
+      <h2 id="edition-index-title">In this edition</h2>
+      <dl>
+        {
+          metrics.map(([name, value, href]) => (
+            <div>
+              <>
+                <dt>
+                  <a href={base + href}>{name}</a>
+                </dt>
+                <dd>{compactNumber(value)}</dd>
+              </>
+            </div>
+          ))
+        }
+      </dl>
+      <p>These are source records, not a count of unique breaches.</p>
+    </aside>
+    <section class="listline">
+      <h2>Dates and names</h2>
+      <p>
+        The notice date is the filing date, or the publication date if no filing date is available.
+        The breach may have happened earlier.
+      </p>
+      <div>
+        <p>
+          A service provider can file on behalf of another organisation. Check the role on each
+          notice.
+        </p>
+        <p class="recordlinks">
+          <a href={base + "entity-resolution/"}>How names match</a><a href={base + "relationships/"}
+            >Related records</a>
+        </p>
+      </div>
+    </section>
+    <nav class="recordlinks section" aria-label="Reading the data">
+      <a href={base + "methodology/"}>Methodology</a><a href={base + "data-quality/"}
+        >Data quality</a
+      >
+      <a href={base + "limitations/"}>Limitations</a><a href={base + "jurisdictions/"}
+        >Jurisdictions</a
+      >
+      <a href={base + "correction-process/"}>Report an error</a><a
+        href={base + "official-response-resources/"}>Respond to a breach</a
+      >
+    </nav>
+  </div>
+  <aside class="publication-stamp shell" aria-label="Current publication">
+    <div>
+      <span class="eyebrow">This edition</span><strong
+        >Published {date(publication.generated_at)}</strong>
+    </div>
+    <p>Publication checksum <code title={checksum}>{checksum.slice(0, 12)}</code></p>
+    <p>Source revision <code title={sourceRevision}>{sourceRevision.slice(0, 12)}</code></p>
+    <a href={`${base}source-health/`}>Review update status</a>
+  </aside>
+  <section class="section shell" aria-labelledby="latest-update">
+    <div class="section-head">
+      <div><h2 id="latest-update">Since the last observation</h2></div>
+      <p>
+        {
+          publication.update_digest.observed_at ? (
+            <>Observed {date(publication.update_digest.observed_at)}. </>
+          ) : null
+        }
+      </p>
+    </div>
+    <div class="change-ledger">
+      {
+        changes.map(([name, value, description]) => (
+          <article>
+            <>
+              <strong class="metric">{compactNumber(value)}</strong>
+              <h3>{name}</h3>
+              <p>{description}</p>
+            </>
+          </article>
+        ))
+      }
+    </div>
+    <p><a href={`${base}corrections/`}>Read the correction history</a></p>
+  </section>
+</BaseLayout>

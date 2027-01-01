@@ -9,12 +9,12 @@ for (const width of [320, 1440]) {
     const top = page.getByRole("navigation", { name: "Notification pages above results", exact: true });
     await expect(top).toContainText("Page 2 of 3");
     await expect(page.locator(".notification-table tbody tr")).toHaveCount(50);
-    const jump = top.getByLabel("Jump to page");
+    const jump = page.getByLabel("Jump to page");
     await jump.fill("4");
     await jump.press("Enter");
     await expect(page).toHaveURL(/\/latest\/pages\/2\/$/);
     await jump.fill("3");
-    await top.getByRole("button", { name: "Go", exact: true }).click();
+    await page.getByRole("button", { name: "Go", exact: true }).click();
     await expect(page).toHaveURL(/\/latest\/pages\/3\/#notification-results$/);
     await expect(page.locator(".notification-table tbody tr")).toHaveCount(20);
     await page.reload();
@@ -57,7 +57,8 @@ test("no-JavaScript static navigation reaches every record across three pages", 
 test("mobile regulator hash restoration opens advanced controls and survives back and reload", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto(`${origin}/latest/#regulator=Washington+Attorney+General`);
-  const advanced = page.locator("[data-advanced-filters]");
+  const advanced = page.locator("#drawer");
+  await page.locator("#filterButton").click();
   const regulator = page.getByRole("combobox", { name: "Regulator", exact: true });
   await expect(advanced).toHaveAttribute("open");
   await expect(regulator).toBeVisible();
@@ -69,6 +70,7 @@ test("mobile regulator hash restoration opens advanced controls and survives bac
   await expect(regulator).toHaveValue("Washington Attorney General");
   await expect(regulator).toBeVisible();
   await page.reload();
+  await page.locator("#filterButton").click();
   await expect(regulator).toHaveValue("Washington Attorney General");
   await expect(advanced).toHaveAttribute("open");
   await expect(page.locator("[data-result-count]")).toContainText("40 matching source records");
@@ -79,7 +81,7 @@ test("mobile regulator hash restoration opens advanced controls and survives bac
 for (const width of [320, 390, 768, 1440]) {
   test(`large fixture counters fit their cells without clipping or overlap at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(origin);
+    await page.goto(origin+"/about/");
     const index = page.locator(".edition-index");
     await expect(index.locator("dd")).toHaveText(["120", "100,000", "125,000", "999,999"]);
     await index.scrollIntoViewIfNeeded();

@@ -6,7 +6,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getAllNotifications, getPublication } from "../../lib/data";
 
 const publication = getPublication();
-const details = publication.detail_notifications.length ? publication.detail_notifications : getAllNotifications();
+const details = getAllNotifications();
 const records = details.filter((record) => record.source_id === "massachusetts");
 const policy = publication.policies.massachusetts;
 ---
@@ -15,11 +15,11 @@ const policy = publication.policies.massachusetts;
   <Hero
     eyebrow="State annual reports"
     title="Massachusetts public notifications"
-    intro="The Massachusetts Office of Consumer Affairs and Business Regulation publishes annual reporting-organization rows, affected-resident counts, organization types, and information-category flags."
-    warning="Coverage is bounded to the reviewed 2024 through 2026 reports. The reporting organization may differ from every affected entity, and consumer notification letters are excluded."
+    intro="Annual reports for 2024 to 2026 list the reporting organisation, affected residents and types of information involved."
+    warning="The organisation that filed the report may have done so for someone else."
   />
   <section class="section shell">
-    <NotificationTable records={records} limit={250} />
+    <NotificationTable records={records} limit={50} />
     {policy && <SourceNote href={policy.source_url} />}
   </section>
 </BaseLayout>

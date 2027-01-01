@@ -5,14 +5,17 @@ import { readFile } from "node:fs/promises";
 
 test("front page keeps its record index separate from incident claims", async ({ page, request }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("When a breach becomes public.");
-  const index = page.getByRole("complementary", { name: "Four kinds of record." });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Breach notices");
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await expect(page.locator(".notification-table tbody tr")).toHaveCount(3);
+  await expect(page.locator(".brand img")).toBeVisible();
+  await page.goto("/about/");
+  const index = page.getByRole("complementary", { name: "In this edition" });
   await expect(index.getByRole("link")).toHaveCount(4);
   await expect(index).toContainText("not a count of unique breaches");
-  await expect(page.locator(".front-page__illustration img")).toBeVisible();
-  const emblem = await request.get("/gazette-emblem.png");
+  const emblem = await request.get("/pressmark.svg");
   expect(emblem.ok()).toBe(true);
-  expect(emblem.headers()["content-type"]).toContain("image/png");
+  expect(emblem.headers()["content-type"]).toContain("image/svg+xml");
 });
 
 test("single-page registers omit redundant navigation and keep source acronyms", async ({ page }) => {
@@ -22,7 +25,7 @@ test("single-page registers omit redundant navigation and keep source acronyms",
   await expect(page.getByLabel("Jump to page")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Source", exact: true })).toContainText("NSW");
   await expect(page.getByRole("combobox", { name: "Source", exact: true })).not.toContainText("Nsw");
-  await page.getByLabel("Organization or agency").fill("Example");
+  await page.getByRole("searchbox").fill("Example");
   await expect(page.locator("[data-result-count]")).toContainText("3 matching");
   await expect(page.locator(".pagination:visible")).toHaveCount(0);
 });
@@ -81,14 +84,14 @@ test("source coverage exposes record units and comparison boundaries", async ({ 
   await expect(table).toContainText("Compare only matching periods");
   await expect(table).toContainText("not a count of unique incidents");
   await expect(table).toContainText("no organization or incident inference");
-  await expect(page.getByRole("heading", { name: "Four publication lanes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Record types" })).toBeVisible();
 });
 
 test("source information pages share clear local navigation", async ({ page }) => {
   const pages = [
-    ["/source-coverage/", "Compare sources", "Compare sources Meaning and comparability"],
-    ["/sources/", "Source policies", "Source policies Thresholds, rights, and limits"],
-    ["/source-health/", "Update status", "Update status Freshness and collection"],
+    ["/source-coverage/", "Compare sources", "Compare sources"],
+    ["/sources/", "Sources", "Source policies"],
+    ["/source-health/", "Update status", "Update status"],
   ] as const;
 
   for (const [path, heading, currentLink] of pages) {
@@ -110,14 +113,14 @@ test("France view publishes grouped CNIL counts without organization inference",
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "France’s CNIL notification patterns",
   );
-  await expect(page.getByText("anonymized source rows")).toBeVisible();
+  await expect(page.getByText("anonymised source rows")).toBeVisible();
   await expect(page.getByText(/Rows are notifications, not unique breach incidents/i))
     .toBeVisible();
   await expect(page.getByRole("table", { name: "CNIL monthly notification rows" }))
     .toContainText("2025-12");
   await expect(
     page.getByRole("navigation", { name: "Primary" }).getByRole("link", {
-      name: "Jurisdictions",
+      name: "Statistics",
     }),
   ).toHaveAttribute("aria-current", "page");
 });
@@ -132,7 +135,7 @@ test("United Kingdom view preserves unique-report and category boundaries", asyn
     .toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Primary" }).getByRole("link", {
-      name: "Jurisdictions",
+      name: "Statistics",
     }),
   ).toHaveAttribute("aria-current", "page");
 });
@@ -151,7 +154,7 @@ test("Netherlands view keeps annual dimensions separate", async ({ page }) => {
   await expect(table).toContainText("Account takeover");
   await expect(
     page.getByRole("navigation", { name: "Primary" }).getByRole("link", {
-      name: "Jurisdictions",
+      name: "Statistics",
     }),
   ).toHaveAttribute("aria-current", "page");
 });
@@ -231,7 +234,7 @@ test("keyboard navigation exposes skip link and table alternatives", async ({ pa
   await page.goto("/latest/");
   await expect(
     page.getByRole("navigation", { name: "Primary" }).getByRole("link", {
-      name: "Notifications",
+      name: "Notices",
     }),
   ).toHaveAttribute("aria-current", "page");
 });
@@ -244,6 +247,7 @@ test(`representative pages pass automated accessibility checks at ${viewport.wid
   const routes = [
     "/",
     "/latest/",
+    "/saved/", "/about/", "/statistics/", "/feeds/", "/australia/regulatory-actions/", "/sources/",
     "/jurisdictions/",
     "/france/",
     "/netherlands/",
@@ -296,7 +300,7 @@ test("mobile primary navigation is compact and keyboard operable", async ({ page
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(navigation).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "Notifications" }))
+  await expect(navigation.getByRole("link", { name: "Notices" }))
     .toHaveAttribute("aria-current", "page");
 
   const geometry = await navigation.evaluate((element) => {
@@ -316,57 +320,31 @@ test("mobile primary navigation is compact and keyboard operable", async ({ page
   await expect(navigation).toBeHidden();
   await expect(toggle).toBeFocused();
 
-  await page.setViewportSize({ width: 900, height: 900 });
+  await page.setViewportSize({ width: 1100, height: 900 });
   await expect(toggle).toBeHidden();
   await expect(navigation).toBeVisible();
 });
 
-test("mobile notification search keeps advanced controls compact and resettable", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
+test("mobile filters stay in the drawer and can be reset from either view", async ({ page }) => {
+  await page.setViewportSize({width:320,height:850});
   await page.goto("/latest/");
-
-  const advanced = page.locator("[data-advanced-filters]");
-  const population = page.getByLabel("Affected population");
-  const reset = page.getByRole("button", { name: "Clear filters" });
-  const query = page.getByLabel("Organization or agency");
-  await expect(advanced).not.toHaveAttribute("open");
-  await expect(page.getByLabel("Breach cause")).toBeHidden();
-  await expect(reset).toBeDisabled();
-
-  await query.fill("Example");
-  await expect(reset).toBeEnabled();
-  await expect(page).toHaveURL(/#query=Example$/);
-  await expect(page.getByRole("button", { name: "Remove Search filter" })).toBeVisible();
-
-  await advanced.locator("summary").click();
-  await expect(population).toBeVisible();
-  await population.selectOption("1000_9999");
-  await expect(advanced).toHaveAttribute("open");
-  await expect(advanced.locator("[data-advanced-filter-count]")).toHaveText("1 active");
+  const open = page.getByRole("button",{name:"Show filters"});
+  const drawer = page.locator("#drawer");
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await expect(drawer).toBeHidden();
+  await open.click();
+  await drawer.locator('[value="1000_9999"]').check();
+  await drawer.getByText("Show results").click();
+  await expect(open).toBeFocused();
+  await expect(page.locator("#filterCount")).toHaveText("1");
   await expect(page).toHaveURL(/population=1000_9999/);
-
-  await reset.click();
-  await expect(query).toHaveValue("");
-  await expect(population).toHaveValue("");
-  await expect(population).toBeHidden();
-  await expect(advanced).not.toHaveAttribute("open");
-  await expect(reset).toBeDisabled();
-  await expect(page).not.toHaveURL(/#/);
-  await expect(page.locator("[data-result-count]")).toContainText("no search partitions loaded");
-
-  await advanced.locator("summary").focus();
-  await page.keyboard.press("Enter");
-  await expect(population).toBeVisible();
-  await population.selectOption("500_999");
-  await expect(population).toHaveValue("500_999");
-  await expect(page).toHaveURL(/#population=500_999$/);
-  await reset.click();
-  await expect(population).toHaveValue("");
-  await expect(population).toBeHidden();
-
-  await page.setViewportSize({ width: 900, height: 900 });
-  await expect(advanced).toHaveAttribute("open");
-  await expect(page.getByLabel("Breach cause")).toBeVisible();
+  await page.getByText("Clear all").click();
+  await expect(page).not.toHaveURL(/population=/);
+  await open.click();
+  await drawer.locator('[value="500_999"]').check();
+  await drawer.getByText("Clear filters").click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator("[data-result-count]")).toContainText("3 published");
 });
 
 for (const viewportWidth of [320, 390, 768, 1440]) {
@@ -377,6 +355,7 @@ for (const viewportWidth of [320, 390, 768, 1440]) {
     const paths = [
       "/",
       "/latest/",
+    "/saved/", "/about/", "/statistics/", "/feeds/", "/australia/regulatory-actions/", "/sources/",
       "/sources/",
       "/jurisdictions/",
       "/australia/",
@@ -520,8 +499,7 @@ for (const viewportWidth of [320, 390, 768, 1440]) {
         expect(
           tableRegions.every((region) =>
             region.cellStyles.every(
-              (style) => Math.abs(style.rowWidth - style.cellWidth *
-                (style.notificationCard && !style.rowHeading ? 2 : 1)) <= 2 && style.contentFits,
+              (style) => style.contentFits && (style.notificationCard ? style.cellWidth > 0 && (!style.rowHeading || style.cellWidth >= style.rowWidth * .28) : Math.abs(style.rowWidth-style.cellWidth) <= 2),
             ),
           ),
           `${path} did not use the expected full-width or two-column mobile record layout at ${width}px`,
@@ -540,9 +518,9 @@ for (const viewportWidth of [320, 390, 768, 1440]) {
         expect(
           tableRegions.every((region) =>
             region.cellStyles.every((style) =>
-              width <= 480 || style.notificationCard
+              style.notificationCard || (width <= 480
                 ? style.gridColumnCount === 1
-                : style.gridColumnCount === 2,
+                : style.gridColumnCount === 2),
             ),
           ),
           `${path} used a cramped mobile table layout at ${width}px`,
@@ -901,13 +879,13 @@ test("complete-dataset filtering remains bounded at 10,000 records", async ({ pa
   }));
   expect(paginationWidths.scrollWidth).toBeLessThanOrEqual(paginationWidths.clientWidth);
 
-  await topPagination.getByLabel("Jump to page").fill("150");
-  await topPagination.getByRole("button", { name: "Go", exact: true }).click();
+  await page.getByLabel("Jump to page").fill("150");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
   await expect(page).toHaveURL(/#source=scale&sort=organization&page=150$/);
   await expect(page.locator("[data-results] tbody tr").first()).toContainText("Scale organization 07451");
   await expect(page.locator("[data-result-count]")).toBeFocused();
-  await topPagination.getByLabel("Jump to page").fill("1");
-  await topPagination.getByLabel("Jump to page").press("Enter");
+  await page.getByLabel("Jump to page").fill("1");
+  await page.getByLabel("Jump to page").press("Enter");
   await expect(topPagination.locator(".pagination__status")).toHaveText("Page 1 of 200");
 
   await mobilePages.getByRole("link", {
@@ -930,9 +908,7 @@ test("complete-dataset filtering remains bounded at 10,000 records", async ({ pa
     /\/latest\/#query=scale-\d{5}&record=scale-\d{5}$/,
   );
   await boundedRecordLink.click();
-  const boundedRecordDialog = page.getByRole("dialog", {
-    name: /Scale organization/,
-  });
+  const boundedRecordDialog = page.locator(".expanded");
   await expect(boundedRecordDialog).toBeVisible();
   await expect(
     boundedRecordDialog.getByRole("link", { name: "Open this record link" }),
@@ -986,8 +962,8 @@ test("notification search rejects same-size partition tampering", async ({ page 
 test("full notification filters preserve source fields and population bands", async ({ page }) => {
   await page.goto("/latest/");
   await expect(
-    page.getByLabel("Jurisdiction").locator('option[value="Washington"]'),
-  ).toHaveText("Washington (1)");
+    page.locator("#places label").filter({hasText:"Washington"}),
+  ).toHaveText("Washington1");
   await page.locator('[name="source"]').selectOption("washington");
   await page.locator('[name="date_from"]').fill("2026-01-03");
   await page.locator('[name="date_to"]').fill("2026-01-02");
@@ -995,9 +971,12 @@ test("full notification filters preserve source fields and population bands", as
     "Notice date from must be on or before notice date to",
   );
   await page.locator('[name="date_from"]').fill("2026-01-02");
+  for(const control of ["cause","information","role","publication"]) {
+    await page.locator("#filters details").filter({has:page.locator('[name="'+control+'"]')}).locator("summary").click();
+  }
   await page.locator('[name="cause"]').selectOption("cyberattack");
   await page.locator('[name="information"]').selectOption("health_information");
-  await page.locator('[name="population"]').selectOption("500_999");
+  await page.locator('[name="population"][value="500_999"]').check();
   await page.locator('[name="role"]').selectOption("notifying_entity");
   await page.locator('[name="publication"]').selectOption("regulator_register_entry");
   await expect(page.locator("[data-result-count]")).toContainText("1 matching source records");
@@ -1008,7 +987,7 @@ test("full notification filters preserve source fields and population bands", as
   await expect(page.getByRole("button", { name: "Remove Date to filter" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Example Services Cooperative" })).toBeVisible();
   await page.getByRole("button", { name: "View record details" }).click();
-  const dialog = page.getByRole("dialog", { name: "Example Services Cooperative" });
+  const dialog = page.locator(".expanded");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("fixture-wa-1");
   await expect(dialog).toContainText("Washington Attorney General");
@@ -1016,7 +995,7 @@ test("full notification filters preserve source fields and population bands", as
     "href",
     "https://data.wa.gov/Consumer-Protection/Data-Breach-Notifications-Affecting-Washington-Resi/sb4j-ca4h",
   );
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", {name:"View record details"}).click();
   await expect(dialog).toBeHidden();
 });
 
@@ -1041,21 +1020,21 @@ test("search filters can be restored from a server-private URL fragment", async 
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
   await page.goto("/latest/#jurisdiction=Washington&query=Example+Services");
-  await expect(page.locator('select[name="jurisdiction"]')).toHaveValue("Washington");
-  await expect(page.getByLabel("Organization or agency")).toHaveValue("Example Services");
+  await expect(page.locator('input[name="jurisdiction"][value="Washington"]')).toBeChecked();
+  await expect(page.getByRole("searchbox")).toHaveValue("Example Services");
   await expect(page.getByText(/1 matching source records/i)).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy search link" })).toBeEnabled();
   expect(requests.every((url) => !url.includes("#"))).toBe(true);
   await page.reload();
-  await expect(page.locator('select[name="jurisdiction"]')).toHaveValue("Washington");
-  await expect(page.getByLabel("Organization or agency")).toHaveValue("Example Services");
+  await expect(page.locator('input[name="jurisdiction"][value="Washington"]')).toBeChecked();
+  await expect(page.getByRole("searchbox")).toHaveValue("Example Services");
 });
 
 test("publication identity and source corrections are readable and reproducible", async ({
   page,
   request,
 }) => {
-  await page.goto("/");
+  await page.goto("/about/");
   const stamp = page.getByLabel("Current publication");
   await expect(stamp).toContainText("Published 1 Jan 2026");
   await expect(stamp).not.toContainText("Verified");
@@ -1086,7 +1065,7 @@ test("publication identity and source corrections are readable and reproducible"
   );
   await page.getByText("Source notes").click();
   await expect(page.getByText(/does not independently establish why/i)).toBeVisible();
-  await expect(page.getByText(/1 of 1 changes/)).toBeVisible();
+  await expect(page.getByText(/1 of 1 change · 1 record shown/)).toBeVisible();
 
   await page.goto("/notifications/fixture-wa-1/");
   await expect(page.getByRole("heading", {

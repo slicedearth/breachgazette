@@ -1,0 +1,241 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Icon from "./Icon.astro";
+import NotificationTable from "./NotificationTable.astro";
+import NotificationPagination from "./NotificationPagination.astro";
+import WeeklyChart from "./WeeklyChart.astro";
+import {
+  getAllNotifications,
+  getPublication,
+  getRegisterIndex,
+  getSearchManifest,
+} from "../lib/data";
+import { getNotificationPage, type NotificationPage } from "../lib/notifications";
+import { date } from "../lib/format";
+interface Props {
+  page?: NotificationPage;
+  saved?: boolean;
+}
+const { page = getNotificationPage(getAllNotifications(), 1), saved = false } = Astro.props;
+const { manifest, generated_at, corrections } = getPublication();
+const base = import.meta.env.BASE_URL;
+const title = saved ? "Saved notices" : "Breach notices";
+const number = (n: number) => n.toLocaleString("en-AU");
+const selects = [
+  ["source", "Source"],
+  ["regulator", "Regulator"],
+  ["role", "Organisation role"],
+  ["cause", "Breach cause"],
+  ["information", "Information category"],
+  ["publication", "Publication level"],
+] as const;
+---
+
+<BaseLayout
+  title={title + (page.currentPage > 1 ? ": page " + page.currentPage : "")}
+  description="Search public breach notices by organisation, date or jurisdiction."
+  robots={saved ? "noindex,follow" : "index,follow"}
+>
+  <div
+    class="wrap"
+    id="register"
+    data-notification-filters
+    data-manifest-checksum={manifest.search_manifest_binding?.sha256 ?? ""}
+    data-index={getRegisterIndex().sha256}
+    data-saved={saved ? "yes" : "no"}
+    data-edition={generated_at}
+  >
+    <header class="intro">
+      <div>
+        <h1>{title}</h1>
+        <div class="meta">
+          {
+            saved ? (
+              "Stored in this browser"
+            ) : (
+              <>
+                <>
+                  <span>Published {date(generated_at)}</span>
+                  <i />
+                  <a href={base + "sources/#notices"}>
+                    {getSearchManifest().facets.sources.length} registers
+                  </a>
+                </>
+              </>
+            )
+          }
+        </div>
+      </div>
+      {!saved && page.currentPage === 1 && <WeeklyChart />}
+    </header>
+    {
+      saved && (
+        <section id="saved-searches">
+          <>
+            <h2>Saved searches</h2>
+            <ul />
+            <button id="clear-saved" hidden>
+              Clear bookmarks
+            </button>
+          </>
+        </section>
+      )
+    }
+    <div class="rack">
+      <div class="railTitle">Filters<button data-reset-filters disabled>Reset</button></div>
+      <div class="tabs">
+        <a href={base} aria-current={saved ? undefined : "page"}
+          >All notices <span>{number(page.total)}</span></a
+        >
+        <a href={base + "corrections/"}>Corrections <span>{number(corrections.length)}</span></a>
+        <div class="exports">
+          {
+            !saved && (
+              <button id="save-search" hidden aria-label="Save search" title="Save search">
+                <>
+                  <Icon name="save" />
+                  <span>Save search</span>
+                </>
+              </button>
+            )
+          }
+          <button id="copy" aria-label="Copy search link" title="Copy link" data-copy-search hidden
+            ><Icon name="link" /><span>Copy link</span></button
+          >
+          <button
+            data-export-results
+            disabled
+            title="Export matching CSV"
+            aria-label="Export matching CSV"><Icon name="export" /><span>Export CSV</span></button
+          >
+        </div>
+      </div>
+    </div>
+    <div class="desk">
+      <div id="rail">
+        <aside id="filters" aria-label="Filter notices">
+          <details open>
+            <summary>Jurisdiction<Icon name="down" /></summary><div id="places" class="choice">
+            </div>
+          </details>
+          <details open>
+            <summary>Notice date<Icon name="down" /></summary>
+            <div class="choice dates">
+              <label>From<input type="date" name="date_from" /></label><label
+                >To<input type="date" name="date_to" /></label
+              >
+            </div>
+          </details>
+          <details open>
+            <summary>Residents affected<Icon name="down" /></summary><div id="bands" class="choice">
+            </div>
+          </details>
+          {
+            selects.map(([key, text]) => (
+              <details open={key === "source"}>
+                <summary>
+                  {text}
+                  <Icon name="down" />
+                </summary>
+                <div class="choice">
+                  <select name={key} aria-label={text}>
+                    <option value="">All</option>
+                  </select>
+                </div>
+              </details>
+            ))
+          }
+          <div class="rail-links">
+            <a href={base + "organizations/"}>Organisations</a><a href={base + "feeds/"}
+              >RSS feeds</a>
+          </div>
+        </aside>
+      </div>
+      <div class="results">
+        <div class="searchbar">
+          <label class="search"
+            ><Icon name="glass" /><input
+              type="search"
+              name="query"
+              aria-label="Search by organisation, agency or notice ID"
+              placeholder="Name or notice ID"
+              autocomplete="off"
+              maxlength="300"
+            /><kbd>/</kbd></label
+          >
+          <button
+            id="filterButton"
+            aria-label="Show filters"
+            aria-controls="drawer"
+            aria-haspopup="dialog"
+            ><Icon name="filter" />Filters<span id="filterCount"></span></button
+          >
+        </div>
+        <div id="selected" hidden></div>
+        <div class="summary">
+          <div id="count" aria-live="polite" tabindex="-1" data-result-count></div>
+          <div class="options">
+            <label class="sort"
+              ><select name="sort" aria-label="Sort results"
+                ><option value="">Newest first</option><option value="oldest">Oldest first</option
+                ><option value="organization">Name A to Z</option></select
+              ><Icon name="down" /></label
+            >
+            <button id="density" title="Compact rows" aria-label="Compact rows" aria-pressed="false"
+              ><Icon name="rows" /></button
+            >
+          </div>
+        </div>
+        <button data-search-retry hidden>Retry search</button>
+        <div data-results>
+          <div data-static hidden={saved}>
+            <p class="directory-summary">
+              {number(page.firstItem)}–{number(page.lastItem)} of {number(page.total)}
+            </p>
+            <NotificationPagination
+              currentPage={page.currentPage}
+              pageCount={page.pageCount}
+              position="top"
+            />
+            <NotificationTable records={page.items} showSummary={false} />
+            <NotificationPagination
+              currentPage={page.currentPage}
+              pageCount={page.pageCount}
+              position="bottom"
+            />
+          </div>
+        </div>
+        <details data-filtered-facets hidden><summary>Breakdown</summary><dl></dl></details>
+      </div>
+    </div>
+    <dialog id="drawer" aria-labelledby="dialogTitle">
+      <div class="pophead">
+        <h2 id="dialogTitle">Filters</h2><button aria-label="Close filters"
+          ><Icon name="close" /></button>
+      </div>
+      <div id="pocket"></div>
+      <div class="popfoot">
+        <button data-clear>Clear filters</button><button id="apply">Show results</button>
+      </div>
+    </dialog>
+    <dialog class="record-dialog" data-record-dialog aria-labelledby="record-dialog-title">
+      <div class="pophead">
+        <h2 id="record-dialog-title" data-record-dialog-title>Notice</h2><button
+          aria-label="Close"
+          data-record-dialog-close><Icon name="close" /></button>
+      </div>
+      <div data-record-body></div>
+    </dialog>
+    <noscript
+      >{
+        saved
+          ? "Enable JavaScript to view saved items."
+          : "Use the numbered pages to browse all notices."
+      }</noscript
+    >
+  </div>
+  <script>
+    import { start } from "../lib/register";
+    await start();
+  </script>
+</BaseLayout>

@@ -1,0 +1,32 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getAllNotifications, getPublication } from "../../lib/data";
+import { label } from "../../lib/format";
+
+const base = import.meta.env.BASE_URL;
+const { policies } = getPublication();
+const sources = [...new Set(getAllNotifications().map((n) => n.source_id))].sort();
+---
+
+<BaseLayout
+  title="Feeds"
+  description="Subscribe to notices from one register, all notices or corrections."
+>
+  <div class="shell">
+    <header class="intro"><h1>Feeds</h1></header>
+    <section class="listline">
+      <h2>All registers</h2>
+      <a href={base + "feeds/notifications.xml"}>Latest notices (Atom)</a>
+      <a href={base + "feeds/corrections.xml"}>Corrections (Atom)</a>
+    </section>
+    {
+      sources.map((s) => (
+        <section class="listline">
+          <h2>{label(s)}</h2>
+          <a href={base + "feeds/" + s + ".rss.xml"}>Subscribe with RSS</a>
+          <a href={base + "latest/#source=" + s}>{policies[s]?.name ?? label(s)}</a>
+        </section>
+      ))
+    }
+  </div>
+</BaseLayout>

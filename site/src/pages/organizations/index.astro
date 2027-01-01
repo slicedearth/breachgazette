@@ -1,25 +1,49 @@
 ---
-import Hero from "../../components/Hero.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getPublication } from "../../lib/data";
-
-const publication = getPublication();
+const profiles = [...getPublication().detail_organizations].sort((a, b) =>
+  a.canonical_name.localeCompare(b.canonical_name),
+);
+const base = import.meta.env.BASE_URL;
 ---
 
-<BaseLayout title="Organization directory" description="Conservatively resolved organization identities and source roles.">
-  <Hero
-    eyebrow="Exact and reviewed identities"
-    title="Organization directory"
-    intro="Profiles are created through exact deterministic names or reviewed aliases. Similar-looking names are not fuzzy-merged."
-  />
-  <section class="section shell">
-    <div class="grid">
-      {publication.detail_organizations.map((organization) => (
-        <article class="card">
-          <h2 class="record-title"><a href={`${import.meta.env.BASE_URL}organizations/${organization.organization_id}/`}>{organization.canonical_name}</a></h2>
-          <p>{organization.aliases.length} source name{organization.aliases.length === 1 ? "" : "s"} across {[...new Set(organization.aliases.map((alias) => alias.source_id))].length} source{new Set(organization.aliases.map((alias) => alias.source_id)).size === 1 ? "" : "s"}.</p>
-        </article>
-      ))}
-    </div>
-  </section>
+<BaseLayout
+  title="Organisations"
+  description="Find notices and regulatory actions by organisation."
+>
+  <div class="shell">
+    <header class="intro">
+      <div>
+        <h1>Organisations</h1><p class="lede">
+          Selected profiles. <a href={base}>Search all notices</a> for other names.
+        </p>
+      </div>
+      <a href={base + "entity-resolution/"}>How names match</a>
+    </header>
+    <ul class="directory">
+      {
+        profiles.map((p) => (
+          <li>
+            <a id={p.organization_id} href={base + "organizations/" + p.organization_id + "/"}>
+              {p.canonical_name}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+  <script>
+    function profile() {
+      const id = location.hash.slice(1);
+      if (!/^org_[a-f0-9]{16}$/.test(id)) return;
+      const link = document.getElementById(id);
+      location.replace(
+        link instanceof HTMLAnchorElement
+          ? link.href
+          : import.meta.env.BASE_URL + "latest/#organisation=" + id,
+      );
+    }
+    profile();
+    window.addEventListener("hashchange", profile);
+  </script>
 </BaseLayout>

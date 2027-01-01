@@ -1,0 +1,107 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getAllNotifications, getPublication } from "../lib/data";
+import { compactNumber, label } from "../lib/format";
+import { annualNotices, series, statistics } from "../lib/statistics";
+
+const { aggregates, policies } = getPublication();
+const groups = annualNotices(getAllNotifications());
+const base = import.meta.env.BASE_URL;
+---
+
+<BaseLayout
+  title="Statistics"
+  description="Notices by register and year, with separate figures published by national regulators."
+>
+  <div class="shell">
+    <header class="intro">
+      <div><h1>Statistics</h1><div class="meta">By register and reporting period</div></div>
+      <a href={base + "source-coverage/"}>Compare reporting rules</a>
+    </header>
+    <section class="section">
+      <h2>Notices by year</h2>
+      <p class="lede">
+        Years follow the notice date. Register coverage varies and can include partial years. Select
+        a year to see its notices.
+      </p>
+      {
+        groups.map(({ source, years }) => {
+          const max = Math.max(...years.map(([, n]) => n));
+          return (
+            <article class="listline">
+              <h3>{policies[source]?.jurisdiction ?? label(source)}</h3>
+              <div>
+                <a href={base + "sources/" + source + "/"}>
+                  {policies[source]?.name ?? label(source)}
+                </a>
+              </div>
+              <div class="series">
+                {years.map(([year, n]) => (
+                  <a
+                    href={
+                      base +
+                      "latest/#source=" +
+                      source +
+                      "&date_from=" +
+                      year +
+                      "-01-01&date_to=" +
+                      year +
+                      "-12-31"
+                    }
+                  >
+                    <span>{year}</span>
+                    <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+                      <rect width={(100 * n) / max} height="10" />
+                    </svg>
+                    <b>{compactNumber(n)}</b>
+                  </a>
+                ))}
+              </div>
+            </article>
+          );
+        })
+      }
+    </section>
+    <section class="section">
+      <h2>Regulator statistics</h2>
+      <p class="lede">
+        These figures come directly from regulators. Each series uses its own reporting rules.
+      </p>
+      {
+        statistics.map((source) => {
+          const values = series(aggregates, source);
+          return (
+            <article class="listline">
+              <h3>
+                <a href={base + source.path}>{source.name}</a>
+              </h3>
+              <div>{source.unit}</div>
+              <div>
+                {values.length > 0 && (
+                  <details>
+                    <summary>Reporting periods ({values.length})</summary>
+                    <dl class="periods">
+                      {values.map(({ period, value }) => (
+                        <div>
+                          <dt>{period}</dt>
+                          <dd>
+                            {typeof value === "number"
+                              ? compactNumber(value)
+                              : (value ?? "Not reported")}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                )}
+                <div class="recordlinks">
+                  <a href={base + source.path}>All measures</a>
+                </div>
+              </div>
+            </article>
+          );
+        })
+      }
+    </section>
+  </div>
+</BaseLayout>

@@ -12,6 +12,7 @@ const shortRevision = (revision: string | null) =>
   revision ? revision.slice(0, 12) : "First retained snapshot";
 const totalCorrections = publication.manifest.record_counts.corrections
   ?? publication.corrections.length;
+const affectedRecords=new Set(publication.corrections.map(e=>e.source_id+":"+e.record_id)).size;
 const currentRecords = new Map(
   getAllNotifications().map((record) => [
     `${record.source_id}|${record.source_record_id}`,
@@ -40,7 +41,7 @@ const recordHref = (sourceId: string, recordId: string) => {
       <h2>Observed source changes</h2>
       <a href={`${import.meta.env.BASE_URL}feeds/corrections.xml`}>Subscribe to the corrections feed</a>
     </div>
-    <p class="correction-window">{publication.corrections.length} of {totalCorrections.toLocaleString()} changes · {new Set(publication.corrections.map(e=>e.source_id+":"+e.record_id)).size} records shown</p>
+    <p class="correction-window">{publication.corrections.length} of {totalCorrections.toLocaleString()} {totalCorrections===1?"change":"changes"} · {affectedRecords} {affectedRecords===1?"record":"records"} shown</p>
     {publication.corrections.length ? (
       <ol class="correction-list">
         {publication.corrections.map((event) => {
