@@ -20,9 +20,11 @@ The publication builder reads real state, applies quality gates, resolves exact
 and reviewed organization identities, applies reviewed relationship decisions,
 and writes a temporary minimised publication. Astro statically renders summary,
 paginated relationship-directory, and bounded detail pages. It publishes a
-compact facet and hex-encoded trigram Bloom manifest plus source/year JSON
-partitions capped at 250 records. The browser fetches false-positive-safe
-candidate partitions only after filtering; there is no runtime API.
+facet manifest, a compact search index and source/year JSON partitions capped
+at 250 records. The page carries the manifest and index checksums. The index
+also identifies its manifest. Opening a result or exporting records loads and
+verifies just the relevant partitions. Editions without a manifest binding
+use the original trigram Bloom routing. There is no runtime API.
 
 Alias and relationship review catalogues are private operational inputs under
 `BREACHGAZETTE_DATA_ROOT/reviews`. They are validated before publication and
