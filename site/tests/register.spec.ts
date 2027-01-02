@@ -86,6 +86,44 @@ test("bookmarks and searches persist locally and can be removed", async ({ page 
   await expect(page.locator(".empty")).toContainText("bookmark");
 });
 
+test("register actions keep their names when labels collapse to icons", async ({ page }) => {
+  await page.goto(bound + "/#query=Navigation");
+  await expect(page.locator(count)).toContainText("120 matching");
+  const save = page.locator("#save-search");
+  for (const width of [1440, 1024, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(page.locator("#copy")).toHaveAccessibleName("Copy link");
+    await expect(page.locator("[data-export-results]")).toHaveAccessibleName("Export CSV");
+    await expect(save).toHaveAccessibleName("Save search");
+  }
+  await save.click();
+  await expect(save).toHaveAttribute("aria-pressed", "true");
+  await expect(save).toHaveAccessibleName("Save search");
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await expect(save).toHaveText("Save search");
+  await expect(save).toHaveAccessibleName("Save search");
+});
+
+test("active filters announce their displayed values and remove only the chosen value", async ({
+  page,
+}) => {
+  await page.goto(bound + "/#query=case_123&population=500_999&population=1000_9999");
+  const selected = page.locator("#selected");
+  const query = selected.getByRole("button", { name: "Remove Search filter: case_123" });
+  const first = selected.getByRole("button", { name: "Remove Residents affected filter: 500–999" });
+  const second = selected.getByRole("button", {
+    name: "Remove Residents affected filter: 1,000–9,999",
+  });
+  await expect(query).toBeVisible();
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  await first.press("Enter");
+  await expect(first).toHaveCount(0);
+  await expect(second).toBeVisible();
+  await expect(query).toBeVisible();
+  await expect(page.getByRole("searchbox")).toBeFocused();
+});
+
 test("new since previous visit only highlights saved matches", async ({ page }) => {
   await page.goto(bound);
   await expect(page.locator(count)).toContainText("120 published");

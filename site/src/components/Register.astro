@@ -91,23 +91,18 @@ const selects = [
         <div class="exports">
           {
             !saved && (
-              <button id="save-search" hidden aria-label="Save search" title="Save search">
-                <>
-                  <Icon name="save" />
-                  <span>Save search</span>
-                </>
+              <button id="save-search" hidden title="Save search">
+                <Icon name="save" />
+                <span>Save search</span>
               </button>
             )
           }
-          <button id="copy" aria-label="Copy search link" title="Copy link" data-copy-search hidden
-            ><Icon name="link" /><span>Copy link</span></button
-          >
-          <button
-            data-export-results
-            disabled
-            title="Export matching CSV"
-            aria-label="Export matching CSV"><Icon name="export" /><span>Export CSV</span></button
-          >
+          <button id="copy" title="Copy link to this search" data-copy-search hidden>
+            <Icon name="link" /><span>Copy link</span>
+          </button>
+          <button data-export-results disabled title="Export CSV of matching notices">
+            <Icon name="export" /><span>Export CSV</span>
+          </button>
         </div>
       </div>
     </div>
@@ -165,7 +160,6 @@ const selects = [
           >
           <button
             id="filterButton"
-            aria-label="Show filters"
             aria-controls="drawer"
             aria-haspopup="dialog"
             ><Icon name="filter" />Filters<span id="filterCount"></span></button

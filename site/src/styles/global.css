@@ -1007,9 +1007,6 @@ body:has(dialog[open]) {
   .exports button {
     width: 36px;
   }
-  .exports span {
-    display: none;
-  }
   .exports .icon {
     width: 1.15rem;
   }

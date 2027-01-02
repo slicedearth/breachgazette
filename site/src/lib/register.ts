@@ -120,7 +120,6 @@ export async function start() {
       save.hidden = !p.size;
       const on = searches().includes(p.toString());
       save.setAttribute("aria-pressed", String(on));
-      save.querySelector("span")!.textContent = on ? "Saved" : "Save search";
     }
     copy.hidden = saved;
   }

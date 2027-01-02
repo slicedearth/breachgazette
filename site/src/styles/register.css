@@ -496,10 +496,17 @@
 #saved-searches li a {
   min-width: 0;
 }
-@media (max-width: 1150px) and (min-width: 981px) {
+@media (max-width: 760px), (min-width: 981px) and (max-width: 1150px) {
   .exports span {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
+}
+@media (max-width: 1150px) and (min-width: 981px) {
   .exports button {
     min-width: 36px;
   }

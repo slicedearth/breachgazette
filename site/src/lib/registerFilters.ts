@@ -1,5 +1,5 @@
 import { label } from "./format";
-import { el } from "./registerRows";
+import { el, icon } from "./registerRows";
 import { populationBand } from "./search";
 import type { Result } from "./registerIndex";
 import type { SearchManifest } from "./types";
@@ -127,20 +127,14 @@ export function filtersFor(root: HTMLElement, manifest: SearchManifest, changed:
     for (const [k, v] of p) {
       if (k === "sort") continue;
       if (k !== "query") n++;
-      const btn = el(
-        "button",
-        (k === "population"
-          ? bands.find((b) => b[0] === v)?.[1]
-          : k === "organisation"
-            ? "Matched organisation"
-            : k.startsWith("date_")
-              ? titles[k] + ": " + v
-              : v.replaceAll("_", " ")) + " ×",
-      );
-      btn.setAttribute(
-        "aria-label",
-        "Remove " + titles[k] + " filter" + (p.getAll(k).length > 1 ? ": " + v : ""),
-      );
+      const btn = el("button");
+      let value = v;
+      if (k === "population") value = bands.find(([key]) => key === v)?.[1] ?? v;
+      else if (k === "organisation") value = "Matched organisation";
+      else if (k.startsWith("date_")) value = titles[k] + ": " + v;
+      else if (k !== "query") value = v.replaceAll("_", " ");
+      const action = k.startsWith("date_") ? "Remove " : "Remove " + titles[k] + " filter: ";
+      btn.append(el("span", action, "visually-hidden"), value, icon("i-close"));
       btn.onclick = () => {
         p.delete(k, v);
         restore(p);

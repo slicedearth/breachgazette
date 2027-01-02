@@ -328,7 +328,7 @@ test("mobile primary navigation is compact and keyboard operable", async ({ page
 test("mobile filters stay in the drawer and can be reset from either view", async ({ page }) => {
   await page.setViewportSize({width:320,height:850});
   await page.goto("/latest/");
-  const open = page.getByRole("button",{name:"Show filters"});
+  const open = page.getByRole("button", { name: /^Filters\b/ });
   const drawer = page.locator("#drawer");
   await expect(page.getByRole("searchbox")).toBeVisible();
   await expect(drawer).toBeHidden();
@@ -337,6 +337,7 @@ test("mobile filters stay in the drawer and can be reset from either view", asyn
   await drawer.getByText("Show results").click();
   await expect(open).toBeFocused();
   await expect(page.locator("#filterCount")).toHaveText("1");
+  await expect(open).toHaveAccessibleName("Filters 1");
   await expect(page).toHaveURL(/population=1000_9999/);
   await page.getByText("Clear all").click();
   await expect(page).not.toHaveURL(/population=/);
@@ -983,8 +984,8 @@ test("full notification filters preserve source fields and population bands", as
   const filteredFacets = page.locator("[data-filtered-facets]");
   await expect(filteredFacets).toContainText("Washington (1)");
   await expect(filteredFacets).toContainText("Regulator Register Entry (1)");
-  await expect(page.getByRole("button", { name: "Remove Date from filter" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove Date to filter" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Date from: 2026-01-02" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Date to: 2026-01-02" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Example Services Cooperative" })).toBeVisible();
   await page.getByRole("button", { name: "View record details" }).click();
   const dialog = page.locator(".expanded");
@@ -1005,7 +1006,7 @@ test("search includes regulator fields and exports every filtered match", async 
   await expect(page.locator("[data-result-count]")).toContainText("1 matching source records");
   const download = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Export matching CSV" }).click(),
+    page.getByRole("button", { name: "Export CSV", exact: true }).click(),
   ]).then(([item]) => item);
   expect(download.suggestedFilename()).toBe("breach-gazette-notifications.csv");
   const path = await download.path();
@@ -1023,7 +1024,7 @@ test("search filters can be restored from a server-private URL fragment", async 
   await expect(page.locator('input[name="jurisdiction"][value="Washington"]')).toBeChecked();
   await expect(page.getByRole("searchbox")).toHaveValue("Example Services");
   await expect(page.getByText(/1 matching source records/i)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy search link" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Copy link", exact: true })).toBeEnabled();
   expect(requests.every((url) => !url.includes("#"))).toBe(true);
   await page.reload();
   await expect(page.locator('input[name="jurisdiction"][value="Washington"]')).toBeChecked();
