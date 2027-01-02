@@ -1,0 +1,27 @@
+---
+import type { Publication } from "../lib/types";
+import { getPublication } from "../lib/data";
+import { date, label } from "../lib/format";
+interface Props { source: Publication["source_health"]["sources"][number] | undefined; age?:boolean }
+const {source,age=false}=Astro.props;
+const completed=getPublication().manifest.source_snapshots.find(s=>s.source_id===source?.source_id)?.completed_at ?? source?.last_successful_update;
+---
+<span data-completed={completed} data-hours={source?.stale_after_hours} data-status={source?.status} data-age={age?"age":"status"}>
+  {source ? age ? date(completed) : source.status === "healthy" ? "Passed at publication" : label(source.status) : "Not monitored"}
+</span>
+<script>
+  import { freshness } from "../lib/freshness";
+  const refresh = () => {
+    for(const el of document.querySelectorAll<HTMLElement>("[data-completed]")){
+      const {completed,hours,status,age}=el.dataset;
+      const current=freshness(completed!,Number(hours),status!);
+      if(!current) continue;
+      if(age==="age") el.textContent=current.elapsed;
+      else if(current.status) el.textContent=current.status;
+      el.classList.toggle("overdue",current.overdue);
+    }
+  };
+  refresh();
+  window.addEventListener("pageshow",refresh);
+  document.addEventListener("visibilitychange",refresh);
+</script>

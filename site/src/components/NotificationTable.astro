@@ -1,5 +1,6 @@
 ---
 import { date, label } from "../lib/format";
+import { noticeDate } from "../lib/noticeDate";
 import type { Notification } from "../lib/types";
 
 interface Props {
@@ -8,52 +9,55 @@ interface Props {
   showSummary?: boolean;
 }
 const { records, limit = 50, showSummary = true } = Astro.props;
-const visible = records.slice(0, limit);
-function observation(record: Notification): string | null {
-  return record.dates.find((item) => item.normalized_date)?.normalized_date ?? null;
-}
-function viewerHref(record: Notification): string {
-  const recordId = encodeURIComponent(record.source_record_id);
-  return `${import.meta.env.BASE_URL}latest/#query=${recordId}&record=${recordId}`;
-}
+const base = import.meta.env.BASE_URL;
 ---
 
 <div class="table-wrap" tabindex="0" aria-label="Public notification table">
   <table class="notification-table">
     <thead>
-      <tr>
-        <th scope="col">Named entity</th>
-        <th scope="col">Source role</th>
-        <th scope="col">Jurisdiction</th>
-        <th scope="col">Source date</th>
-        <th scope="col">Publication level</th>
-      </tr>
+      <tr
+        ><th scope="col">Reported by</th><th scope="col">Jurisdiction</th><th scope="col"
+          >Notice date</th
+        ><th scope="col">Affected</th></tr
+      >
     </thead>
     <tbody>
-      {visible.map((record) => (
-        <tr>
-          <th class="notification-table__entity" scope="row" data-label="Named entity">
-            {record.has_detail_page === false
-              ? (
-                <a href={viewerHref(record)}>
-                  {record.named_entity.source_name}
-                </a>
-              )
-              : (
-                <a href={`${import.meta.env.BASE_URL}notifications/${record.source_record_id}/`}>
-                  {record.named_entity.source_name}
-                </a>
-              )}
-          </th>
-          <td data-label="Source role">{label(record.named_entity.role)}</td>
-          <td data-label="Jurisdiction">{record.jurisdiction}</td>
-          <td data-label="Source date">{date(observation(record))}</td>
-          <td data-label="Publication level">{label(record.publication_level)}</td>
-        </tr>
-      ))}
+      {
+        records.slice(0, limit).map((r) => {
+          const id = encodeURIComponent(r.source_record_id);
+          const href =
+            r.has_detail_page === false
+              ? base + "latest/#query=" + id + "&record=" + id
+              : base + "notifications/" + id + "/";
+          const n = r.affected_population?.count;
+          return (
+            <tr data-source={r.source_id} data-key={r.source_record_id}>
+              <th scope="row" data-label="Reported by">
+                <a href={href}>{r.named_entity.source_name}</a>
+                {r.named_entity.role !== "notifying_entity" && (
+                  <small>{label(r.named_entity.role)}</small>
+                )}
+              </th>
+              <td data-label="Jurisdiction">{r.jurisdiction}</td>
+              <td data-label="Notice date">{date(noticeDate(r))}</td>
+              <td data-label="Affected" title={r.affected_population?.scope}>
+                {n == null ? (
+                  <small>Not listed</small>
+                ) : (
+                  (r.affected_population?.estimated ? "Est. " : "") + n.toLocaleString("en-AU")
+                )}
+              </td>
+            </tr>
+          );
+        })
+      }
     </tbody>
   </table>
 </div>
-{showSummary && records.length > limit && (
-  <p class="table-note">Showing the first {limit} records on this static view.</p>
-)}
+{
+  showSummary && records.length > limit && (
+    <a href={base + "latest/#source=" + encodeURIComponent(records[0]!.source_id)}>
+      All {records.length.toLocaleString()} notices
+    </a>
+  )
+}

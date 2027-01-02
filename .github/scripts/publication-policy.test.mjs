@@ -23,6 +23,28 @@ for (const event of ["workflow_dispatch", "workflow_run", "schedule"]) {
   });
 }
 
+test("only exact post-merge bot CI can stand in for a suppressed push", () => {
+  const data = evidence("workflow_run");
+  const push = data.runs[0];
+  const dispatch = {
+    ...push, event: "repository_dispatch",
+    actor: { login: "github-actions[bot]", id: 41898282 },
+    display_title: `Dependency CI ${data.revision}`,
+  };
+  data.runs = [dispatch];
+  assert.equal(requireTrustedPublication(data), 42);
+  for (const change of [
+    { actor: { login: "github-actions[bot]", id: 1 } }, { actor: { login: "other" } },
+    { display_title: "Dependency CI other" }, { status: "queued" },
+    { conclusion: "failure" }, { event: "workflow_dispatch" },
+  ]) {
+    data.runs = [{ ...dispatch, ...change }];
+    assert.throws(() => requireTrustedPublication(data));
+  }
+  data.runs = [dispatch, { ...push, id: 41, conclusion: "failure" }];
+  assert.throws(() => requireTrustedPublication(data));
+});
+
 const rejected = {
   "unprotected main": (e) => { e.branch.protected = false; },
   "stale main revision": (e) => { e.branch.commit.sha = "b".repeat(40); },

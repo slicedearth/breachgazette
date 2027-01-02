@@ -1,0 +1,80 @@
+name: Dependency maintenance
+
+on:
+  schedule:
+    - cron: "37 2,8,14,20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-maintenance
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: >-
+      github.repository == 'slicedearth/breachgazette' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.BREACHGAZETTE_AUTO_MERGE == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      security-events: read
+    outputs:
+      number: ${{ steps.review.outputs.number }}
+      sha: ${{ steps.review.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify protected main and its latest CI checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/publication-policy.mjs
+      - name: Inspect dependency updates without running pull request code
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/dependabot.mjs
+
+  merge:
+    needs: review
+    if: >-
+      vars.BREACHGAZETTE_SCHEDULE_ENABLED == 'true' &&
+      github.event_name == 'schedule' && needs.review.outputs.number != '' &&
+      vars.BREACHGAZETTE_AUTO_MERGE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+      pull-requests: read
+      security-events: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Recheck current main and eligible revision
+        id: confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node .github/scripts/publication-policy.mjs
+          node .github/scripts/dependabot.mjs
+      - name: Squash the verified head and request full main checks
+        if: >-
+          steps.confirm.outputs.number == needs.review.outputs.number &&
+          steps.confirm.outputs.sha == needs.review.outputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.confirm.outputs.number }}
+          HEAD_SHA: ${{ steps.confirm.outputs.sha }}
+        run: node .github/scripts/dependency-merge.mjs merge

@@ -16,23 +16,18 @@ an allegation into a finding.
 
 ## Public site
 
-- Evidence layers keep aggregate statistics, named notifications, and
-  legal-status records distinct.
-- Static notification pages remain usable without JavaScript and present the
-  latest published records in groups of 50.
-- Browser-local filters search the complete bounded publication, paginate all
-  matches in groups of 50, preserve filter and page state in the URL fragment,
-  and export every match rather than only the visible page. Numbered links and
-  direct page entry make larger result sets navigable on desktop and mobile.
-- Source-health views use the reviewed public source names and preserve
-  acronyms such as NSW, MNDB, OAIC, NDB, and HHS.
-- Jurisdiction and coverage views expose source units, periods, thresholds,
-  and comparison boundaries rather than presenting a cross-country ranking.
-- Candidate relationships publish their complete evidence and limitations in
-  anchored pages of 50 instead of generating a redundant page for every pair.
-- Responsive tables retain their column structure on wider screens and become
-  labelled record cards on narrow screens, avoiding nested horizontal
-  scrollers without discarding table semantics.
+- Search by name or notice ID, combine jurisdictions, select a week, or
+  filter by date, source, role and number of residents affected.
+- Browse 50 notices per page with or without JavaScript. Expand a row for
+  source dates and roles, or export every matching notice as CSV.
+- Save notices and searches on this device. A saved search marks notices
+  first observed since the previous visit.
+- Follow an organisation’s notices and regulatory actions through exact
+  name matches and reviewed aliases. Candidate relationships are separate.
+- Compare yearly counts within a register and open the underlying notices.
+  National statistics retain each regulator’s periods and units.
+- Check source freshness, review corrections and subscribe to a register
+  with RSS or follow all notices and corrections with Atom.
 
 ## Source coverage
 
@@ -68,14 +63,15 @@ outside this repository under `BREACHGAZETTE_DATA_ROOT`.
 
 Astro renders a static website from a temporary privacy-minimised publication
 directory. Production builds refuse test fixtures and missing required real
-sources. Browser search uses a compact facet and trigram-Bloom manifest, loads
-only candidate source/year partitions, and can export every filtered match to
-a formula-safe CSV. Static and filtered results paginate in groups of 50.
+sources. Search uses a compact index generated from verified partitions.
+A browser checks the index against the page and publication manifest before
+filtering. Opening details or exporting a formula-safe CSV loads the matching
+source files on demand. The register also has static pages of 50 notices.
 Relationship evidence uses the same bounded pagination with stable fragment
 links, keeping every candidate reviewable without unbounded route generation.
 Filter and page state can be copied as a URL fragment without sending the
-search to a server. A privacy-minimised Atom feed exposes the latest public
-notifications. There is no runtime application server, account system,
+search to a server. Atom feeds cover notices and corrections. Each register also
+has an RSS feed. Bookmarks and saved searches stay in the browser. There is no runtime application server, account system,
 analytics, cookie, or remotely collected search query.
 
 See [the architecture](docs/architecture.md), [methodology](docs/methodology.md),
@@ -86,6 +82,7 @@ and [data dictionary](docs/data-dictionary.md) for the complete model.
 Requirements:
 
 - Python 3.12 or later
+- uv 0.14
 - Node.js 24
 - npm 11
 
@@ -94,18 +91,18 @@ The deployed site remains static and has no operating-system requirement for vis
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip==26.2.1
-.venv/bin/pip install -r requirements.lock
+.venv/bin/python scripts/lock_python.py --export .venv/requirements.txt
+.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r .venv/requirements.txt
 .venv/bin/pip install -e . --no-deps --no-build-isolation
 .venv/bin/python scripts/lock_python.py --check-installed
 cd site
-npm ci
+npm ci --ignore-scripts
 ```
 
-Regenerate `requirements.lock` in a fresh isolated Python 3.12 environment with
-`.venv/bin/python scripts/lock_python.py`.
-Use `--constraints requirements.lock` for a focused reviewed update to retain
-unchanged build and transitive pins.
+Commit `uv.lock` alongside Python dependency changes. Run `uv lock` after editing
+`pyproject.toml`, or `uv lock --upgrade-package NAME` for a targeted update.
+The [dependency policy](docs/dependency-policy.md) describes automatic updates,
+the checks required to merge them and which changes need review.
 
 Built wheels include the source-policy, monitoring, retention and regulatory
 catalogues required by the CLI. An installed package loads these immutable
@@ -136,9 +133,9 @@ deterministic verification job, avoids reinstalling browser system packages on
 the GitHub runner, and does not launch incompatible bundles on older macOS
 releases.
 
-The masthead emblem and notice-carrier illustration live in `site/assets/`.
-Run `npm run brand` from `site/` to render the web images, icons and social card.
-The site uses system fonts and serves all artwork locally.
+The masthead uses `site/public/pressmark.svg`. Run `npm run brand` from
+`site/` to render the icons and social card. Instrument Sans and Newsreader
+are served locally under the [SIL Open Font Licence](site/public/fonts/OFL.txt).
 
 Ordinary tests use only test-specific fixtures and injected transports. A
 fixture can be ingested only into a data-root directory whose final name
@@ -209,7 +206,8 @@ incidents or legal findings.
 The scheduled workflow is implemented but disabled by default. It runs only
 after the repository variable `BREACHGAZETTE_SCHEDULE_ENABLED` is explicitly set
 to `true`. Manual runs default to dry-run behavior unless
-`persist_private_state` is selected.
+`persist_private_state` is selected. A temporary outage during collection can
+trigger another attempt on either of the following two days.
 
 Every run invokes the same tested candidate transaction used locally, writes a
 sanitized source-ID/status/count job summary, uploads only the non-sensitive
@@ -295,8 +293,8 @@ documented in [docs/methodology.md](docs/methodology.md).
 - Organization names are source-reported and can be corrected.
 - Relationship candidates are not proof of a shared event.
 - No generic Australia-versus-US comparison is calculated.
-- Search routing uses a false-positive-only Bloom index; candidate partitions
-  can be loaded unnecessarily, but matching partitions must never be omitted.
+- Yearly totals cover published notice dates. A register may cover only part
+  of its first or most recent year.
 - Scheduled source-data collection remains inert while
   `BREACHGAZETTE_SCHEDULE_ENABLED` is not set to `true`.
 - Washington's dataset has no dataset-specific licence identifier; its

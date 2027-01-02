@@ -6,7 +6,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getAllNotifications, getPublication } from "../../lib/data";
 
 const publication = getPublication();
-const details = publication.detail_notifications.length ? publication.detail_notifications : getAllNotifications();
+const details = getAllNotifications();
 const records = details.filter((record) => record.source_id === "nsw_public_notifications");
 const policy = publication.policies.nsw_public_notifications!;
 ---
@@ -15,11 +15,11 @@ const policy = publication.policies.nsw_public_notifications!;
   <Hero
     eyebrow="Rolling public register"
     title="NSW agency public notifications"
-    intro="The agency published a public notification under the NSW MNDB scheme. Incident and publication dates retain their exact source meanings."
-    warning="The register is not a complete list of all breaches notified to the IPC. Links are generally published for at least 12 months; disappearance is not evidence of remediation."
+    intro="Notices published by NSW agencies under the mandatory notification scheme."
+    warning="This is not a complete list of breaches reported to the IPC. Links usually stay up for at least 12 months. Disappearance is not evidence of remediation."
   />
   <section class="section shell">
-    <NotificationTable records={records} limit={250} />
+    <NotificationTable records={records} limit={50} />
     <SourceNote href={policy.source_url} />
   </section>
 </BaseLayout>

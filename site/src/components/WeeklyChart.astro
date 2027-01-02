@@ -1,0 +1,58 @@
+---
+import { getAllNotifications, getPublication } from "../lib/data";
+import { date } from "../lib/format";
+import { noticeDate } from "../lib/noticeDate";
+
+const day = 86_400_000;
+const asDay = (time: number) => new Date(time).toISOString().slice(0, 10);
+const now = Date.parse(getPublication().generated_at.slice(0, 10));
+const start = now - (((new Date(now).getUTCDay() + 6) % 7) + 26 * 7) * day;
+const weeks = Array.from({ length: 26 }, (_, i) => ({
+  from: asDay(start + i * day * 7),
+  to: asDay(start + (i * 7 + 6) * day),
+  count: 0,
+}));
+for (const record of getAllNotifications()) {
+  const reported = noticeDate(record);
+  if (!reported) continue;
+  const week = weeks[Math.floor((Date.parse(reported) - start) / (day * 7))];
+  if (week) week.count++;
+}
+const max = Math.max(...weeks.map((w) => w.count), 1);
+---
+
+{
+  weeks.some((week) => week.count > 0) && (
+    <div id="weeks">
+      <p>
+        <>
+          <strong>All notices by week</strong>
+          <span>
+            {date(weeks[0]!.from)} to {date(weeks.at(-1)!.to)}
+          </span>
+        </>
+      </p>
+      <div class="histogram">
+        {weeks.map((w) => (
+          <button
+            type="button"
+            title={date(w.from) + " to " + date(w.to) + ": " + w.count + " notices"}
+            aria-pressed="false"
+            aria-label={date(w.from) + " to " + date(w.to) + ": " + w.count + " notices"}
+            data-from={w.from}
+            data-to={w.to}
+          >
+            <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true">
+              <rect
+                x="0"
+                width="10"
+                y={100 - (w.count / max) * 100}
+                height={(w.count / max) * 100}
+              />
+            </svg>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}

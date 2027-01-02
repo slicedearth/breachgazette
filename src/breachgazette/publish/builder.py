@@ -63,6 +63,15 @@ PUBLIC_TREE_ALLOWED_SUFFIXES = frozenset(
         ".xml",
     }
 )
+# Permit only these reviewed font files, not an arbitrary binary font directory.
+PUBLIC_FONTS = {
+    "fonts/instrument-sans-latin-variable.woff2": (
+        "6219bc4bfdfc5d9b2201dcdf046218b122a758f932e25ed5f168f929b7ca2311"
+    ),
+    "fonts/newsreader-latin-500.woff2": (
+        "0634cf7fb93bf762840a74fa023c115659b1947e79d46eada00bd156143333f4"
+    ),
+}
 PUBLIC_TREE_ALLOWED_EXTENSIONLESS = frozenset({"_headers", "_redirects"})
 PUBLIC_TREE_ALLOWED_HIDDEN_PATHS = frozenset({Path(".well-known/security.txt")})
 PUBLIC_TREE_FORBIDDEN_NAMES = frozenset(
@@ -79,12 +88,16 @@ PUBLIC_TREE_FORBIDDEN_NAMES = frozenset(
 
 
 def _latest_date(record: SourceNotificationRecord) -> str:
-    dates = [
-        observation.normalized_date.isoformat()
-        for observation in record.dates
-        if observation.normalized_date is not None
-    ]
-    return max(dates, default="0001-01-01")
+    """Use the reporting date for the detail window, never an incident date."""
+    for meaning in (
+        "regulator_submission_date",
+        "public_notification_date",
+        "regulator_publication_date",
+    ):
+        for observation in record.dates:
+            if observation.meaning == meaning and observation.normalized_date is not None:
+                return observation.normalized_date.isoformat()
+    return "0001-01-01"
 
 
 def _detail_record_ids(ordered_notifications: list[NormalizedNotification]) -> set[str]:
@@ -687,7 +700,13 @@ def audit_public_tree(
         if file.name.casefold() in PUBLIC_TREE_FORBIDDEN_NAMES:
             violations.append(f"{relative}: sensitive filename is not allowed in the public tree")
         suffix = file.suffix.casefold()
-        if (
+        font = PUBLIC_FONTS.get(relative.as_posix())
+        if font:
+            if file.stat().st_size > 50_000 or sha256_hex(file.read_bytes()) != font:
+                violations.append(f"{relative}: unrecognised font")
+            if not (path / "fonts" / "OFL.txt").is_file():
+                violations.append(f"{relative}: missing font licence")
+        elif (
             suffix not in PUBLIC_TREE_ALLOWED_SUFFIXES
             and file.name not in PUBLIC_TREE_ALLOWED_EXTENSIONLESS
         ):

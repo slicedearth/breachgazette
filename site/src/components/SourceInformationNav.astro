@@ -29,7 +29,6 @@ const isCurrent = (path: string) =>
         <li>
           <a
             href={`${base}${item.href}`}
-            aria-label={item.label}
             aria-current={isCurrent(item.href) ? "page" : undefined}
           >
             <strong>{item.label}</strong>

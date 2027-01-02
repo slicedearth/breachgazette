@@ -59,13 +59,13 @@ const populatedDimensions = dimensions.filter(
   <Hero
     eyebrow="Anonymized national reporting"
     title="UK ICO data security incident trends"
-    intro="The ICO publishes report-level characteristics without organization names. Breach Gazette groups workbook rows by their source reference, excludes unresolved period conflicts, and retains only aggregate counts."
-    warning="The figures cover reports received by the ICO, not every UK breach. Category totals can exceed unique reports because one report can hold multiple characteristics."
+    intro="Reports received by the Information Commissioner’s Office, grouped by reference. Reports with conflicting dates are excluded."
+    warning="Category totals can exceed unique reports because a report may fall into several categories."
   />
   <section class="section shell">
     <div class="stat-grid" aria-label="ICO publication summary">
       <article>
-        <strong>{numericValue(total?.value.value ?? 0).toLocaleString()}</strong>
+        <strong>{total?.value.value?.toLocaleString("en-AU") ?? "Not published"}</strong>
         <span>unambiguous report references</span>
       </article>
       <article>
@@ -130,7 +130,7 @@ const populatedDimensions = dimensions.filter(
                 {byDimension(dimension).map((record) => (
                   <tr>
                     <th scope="row" data-label="Source category">{record.category}</th>
-                    <td data-label="Reports">{numericValue(record.value.value).toLocaleString()}</td>
+                    <td data-label="Reports">{record.value.value?.toLocaleString("en-AU") ?? "Not published"}</td>
                   </tr>
                 ))}
               </tbody>

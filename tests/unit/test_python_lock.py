@@ -25,7 +25,7 @@ def test_freeze_excludes_only_declared_application(lock_module, monkeypatch):
             "-m",
             "pip",
             "freeze",
-            "--exclude-editable",
+            "--all",
             "--exclude",
             "breachgazette",
         ]
@@ -50,3 +50,18 @@ def test_installed_dependency_drift_still_fails(lock_module, monkeypatch, instal
     monkeypatch.setattr(lock_module, "run", lambda command, **kwargs: installed)
     with pytest.raises(lock_module.LockError, match=error):
         lock_module.check_installed(Path("synthetic.lock"))
+
+
+def test_install_check_uses_platform_markers_and_normalised_names(lock_module, monkeypatch):
+    export = 'Example_Name==1.0\nother==2.0 ; python_version < "3.0"\n'
+    monkeypatch.setattr(lock_module, "export_lock", lambda *args, **kwargs: export)
+    monkeypatch.setattr(lock_module, "declared_requirements", lambda: {})
+    monkeypatch.setattr(lock_module, "run", lambda *args, **kwargs: "example-name==1.0\n")
+    lock_module.check_installed(Path("uv.lock"))
+
+
+def test_export_refuses_other_indexes_before_resolution(lock_module, tmp_path):
+    lock = tmp_path / "uv.lock"
+    lock.write_text('[[package]]\nname = "other"\nsource = { path = "." }\n')
+    with pytest.raises(lock_module.LockError, match="PyPI"):
+        lock_module.export_lock(lock, hashes=True)

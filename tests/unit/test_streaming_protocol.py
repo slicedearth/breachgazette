@@ -4,8 +4,48 @@ import httpcore
 import httpx
 import pytest
 
-from breachgazette.clients.base import BoundedSourceClient, SourceClientError
+from breachgazette.clients.base import BoundedSourceClient, SourceClientError, TransientSourceError
 from breachgazette.clients.deadline import DeadlineTransport
+
+
+@pytest.mark.parametrize("status, attempts", [(503, 3), (429, 1), (404, 1), (403, 1)])
+def test_only_temporary_failures_are_retried(monkeypatch, status, attempts):
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        headers = {"Retry-After": "120"} if status == 429 else {}
+        return httpx.Response(status, headers=headers)
+
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    with (
+        BoundedSourceClient(
+            allowed_origins={"https://example.gov"},
+            allowed_path_prefixes=("/data",),
+            max_response_bytes=50,
+            transport=httpx.MockTransport(respond),
+        ) as client,
+        pytest.raises(SourceClientError) as failure,
+    ):
+        client.get_bytes("https://example.gov/data", accept="text/plain")
+    assert len(calls) == attempts
+    assert isinstance(failure.value, TransientSourceError) == (status in {429, 503})
+
+
+@pytest.mark.parametrize("error, status", [(TransientSourceError, 75), (SourceClientError, 1)])
+def test_cycle_exit_codes_do_not_disclose_source_details(monkeypatch, error, status, tmp_path):
+    from typer.testing import CliRunner
+
+    from breachgazette import cli
+
+    def fail(**kwargs):
+        raise error("sensitive source details")
+
+    monkeypatch.setattr(cli, "run_update_cycle", fail)
+    result = CliRunner().invoke(cli.app, ["update-cycle", "--data-root", str(tmp_path)])
+    assert result.exit_code == status
+    assert "sensitive source details" not in result.output
+
 
 TRUNCATED = [
     b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nab",

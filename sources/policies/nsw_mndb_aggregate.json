@@ -26,7 +26,7 @@
   "correction_process": "Check the latest IPC Reporting on the Scheme index and the identified source table.",
   "source_url": "https://www.ipc.nsw.gov.au/Reporting-on-the-Scheme",
   "limitations": [
-    "The first adapter extracts only the page 5 sector table.",
+    "Only the five sector metrics on page 5 are extracted. Superscript footnote references are not part of the percentages.",
     "Values shown only in chart graphics are deliberately excluded.",
     "Percentages may not total 100 percent and multi-cause categories can overlap."
   ]

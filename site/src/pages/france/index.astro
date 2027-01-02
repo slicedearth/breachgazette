@@ -51,14 +51,14 @@ const populatedDimensions = dimensions.filter(
   <Hero
     eyebrow="Anonymized national reporting"
     title="France’s CNIL notification patterns"
-    intro="CNIL publishes notification-level fields without organization names. Breach Gazette validates the complete published file, then retains and publishes only grouped counts."
-    warning="Rows are notifications, not unique breach incidents. One processor incident can generate many separate controller notifications, and the latest three months are excluded by the official source."
+    intro="Monthly counts from CNIL. The register omits organisation names and the most recent three months."
+    warning="Rows are notifications, not unique breach incidents. Several organisations may report the same event."
   />
   <section class="section shell">
     <div class="stat-grid" aria-label="CNIL publication summary">
       <article>
-        <strong>{numericValue(total?.value.value ?? 0).toLocaleString()}</strong>
-        <span>anonymized source rows</span>
+        <strong>{total?.value.value?.toLocaleString("en-AU") ?? "Not published"}</strong>
+        <span>anonymised source rows</span>
       </article>
       <article>
         <strong>{months.length.toLocaleString()}</strong>
@@ -119,7 +119,7 @@ const populatedDimensions = dimensions.filter(
                 {byDimension(dimension).map((record) => (
                   <tr>
                     <th scope="row" lang="fr" data-label="Source category">{record.category}</th>
-                    <td data-label="Count">{numericValue(record.value.value).toLocaleString()}</td>
+                    <td data-label="Count">{record.value.value?.toLocaleString("en-AU") ?? "Not published"}</td>
                   </tr>
                 ))}
               </tbody>

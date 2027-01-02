@@ -1,5 +1,6 @@
 ---
 import DefinitionGrid from "../../components/DefinitionGrid.astro";
+import Freshness from "../../components/Freshness.astro";
 import Hero from "../../components/Hero.astro";
 import SourceNote from "../../components/SourceNote.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
@@ -24,6 +25,7 @@ const snapshot = pagePublication.manifest.source_snapshots.find((item) => item.s
     warning={policy.public_window}
   />
   <section class="section shell">
+    {policy.implemented && <p>Collection: <Freshness source={health}/> · Last update {date(health?.last_successful_update)}</p>}
     <DefinitionGrid items={[
       { term: "Regulator", description: policy.regulator },
       { term: "Jurisdiction", description: policy.jurisdiction },
@@ -35,7 +37,6 @@ const snapshot = pagePublication.manifest.source_snapshots.find((item) => item.s
       { term: "Licence state", description: policy.source_licence },
       { term: "Rights boundary reviewed", description: date(policy.rights_reviewed_on) },
       { term: "Redistribution decision", description: label(policy.redistribution_decision) },
-      { term: "Automated health", description: policy.implemented ? label(health?.status ?? "not monitored") : "Deferred" },
       { term: "Snapshot completeness", description: policy.implemented ? label(health?.completeness ?? "not published") : "Deferred" },
       { term: "Update checkpoint", description: policy.implemented ? label(health?.checkpoint_status ?? "not monitored") : "Deferred" },
       { term: "Reviewed record floor", description: health?.minimum_records.toLocaleString() },
@@ -45,7 +46,6 @@ const snapshot = pagePublication.manifest.source_snapshots.find((item) => item.s
       { term: "Source revision", description: snapshot?.revision },
       { term: "Snapshot checksum", description: health?.snapshot_checksum },
       { term: "Latest update attempt", description: date(health?.latest_attempted_update) },
-      { term: "Last successful update", description: date(health?.last_successful_update) },
     ]} />
     <div class="prose">
       <h2>Limitations</h2>

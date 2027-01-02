@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate or regenerate the fully pinned Python dependency lock."""
+"""Export a verified uv lock for pip, or check the installed Python environment."""
 
 from __future__ import annotations
 
@@ -8,15 +8,11 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import tomllib
-import venv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_LOCK = ROOT / "requirements.lock"
-LOCK_PYTHON = (3, 12)
-LOCK_PIP = "26.2.1"
+DEFAULT_LOCK = ROOT / "uv.lock"
 PIN = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>[^\s]+)$")
 
 
@@ -30,7 +26,6 @@ def normalized_name(value: str) -> str:
 
 def parse_requirements(lines: list[str], *, source: str) -> dict[str, tuple[str, str]]:
     parsed: dict[str, tuple[str, str]] = {}
-    previous_key = ""
     for line_number, raw_line in enumerate(lines, start=1):
         line = raw_line.strip()
         if not line:
@@ -43,11 +38,7 @@ def parse_requirements(lines: list[str], *, source: str) -> dict[str, tuple[str,
         key = normalized_name(name)
         if key in parsed:
             raise LockError(f"{source}:{line_number} duplicates {name}")
-        sort_key = name.casefold()
-        if sort_key < previous_key:
-            raise LockError(f"{source}:{line_number} is not sorted by package name")
-        previous_key = sort_key
-        parsed[key] = (name, version)
+        parsed[key] = (key, version)
     if not parsed:
         raise LockError(f"{source} contains no dependency pins")
     return parsed
@@ -56,10 +47,16 @@ def parse_requirements(lines: list[str], *, source: str) -> dict[str, tuple[str,
 def declared_requirements() -> dict[str, tuple[str, str]]:
     configuration = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     requirement_lines = [
-        *configuration["build-system"]["requires"],
+        *configuration["dependency-groups"]["build"],
         *configuration["project"]["dependencies"],
         *configuration["project"]["optional-dependencies"]["dev"],
     ]
+    build_names = {
+        normalized_name(item.split("==")[0]) for item in configuration["dependency-groups"]["build"]
+    }
+    for requirement in configuration["build-system"]["requires"]:
+        if normalized_name(requirement.split(">=")[0]) not in build_names:
+            raise LockError("missing build dependency pin")
     parsed: dict[str, tuple[str, str]] = {}
     for requirement in requirement_lines:
         match = PIN.fullmatch(requirement)
@@ -73,10 +70,44 @@ def declared_requirements() -> dict[str, tuple[str, str]]:
     return parsed
 
 
+def export_lock(path: Path, *, hashes: bool) -> str:
+    lock = tomllib.loads(path.read_text(encoding="utf-8"))
+    for package in lock["package"]:
+        if package["name"] == "breachgazette" and package["source"] == {"editable": "."}:
+            continue
+        if package["source"] != {"registry": "https://pypi.org/simple"}:
+            raise LockError("only PyPI packages may appear in the third-party lock")
+    return run(
+        [
+            "uv",
+            "export",
+            "--offline",
+            "--locked",
+            "--no-build",
+            "--no-emit-project",
+            "--extra",
+            "dev",
+            "--group",
+            "build",
+            "--no-header",
+            "--no-annotate",
+            "--python",
+            sys.executable,
+            *([] if hashes else ["--no-hashes"]),
+        ]
+    )
+
+
 def validate_lock(path: Path) -> dict[str, tuple[str, str]]:
-    if not path.is_file():
-        raise LockError(f"lock file does not exist: {path}")
-    locked = parse_requirements(path.read_text(encoding="utf-8").splitlines(), source=str(path))
+    from packaging.requirements import Requirement
+
+    exported = export_lock(path, hashes=False)
+    active = []
+    for line in exported.splitlines():
+        requirement = Requirement(line)
+        if not requirement.marker or requirement.marker.evaluate():
+            active.append(line.split(";")[0].strip())
+    locked = parse_requirements(active, source=str(path))
     missing_or_changed = [
         f"{name}=={version}"
         for key, (name, version) in declared_requirements().items()
@@ -109,7 +140,7 @@ def frozen_requirements(python: Path, *, environment: dict[str, str] | None = No
     command_environment.setdefault("PIP_DISABLE_PIP_VERSION_CHECK", "1")
     command_environment.setdefault("PIP_NO_CACHE_DIR", "1")
     output = run(
-        [str(python), "-m", "pip", "freeze", "--exclude-editable", "--exclude", project_name],
+        [str(python), "-m", "pip", "freeze", "--all", "--exclude", project_name],
         environment=command_environment,
     )
     pins = parse_requirements(output.splitlines(), source="installed environment")
@@ -140,107 +171,20 @@ def check_installed(path: Path) -> None:
         raise LockError("installed environment differs from lock; " + "; ".join(details))
 
 
-def regenerate(path: Path, *, constraints: Path | None = None) -> None:
-    if sys.version_info[:2] != LOCK_PYTHON:
-        required = ".".join(str(part) for part in LOCK_PYTHON)
-        actual = f"{sys.version_info.major}.{sys.version_info.minor}"
-        raise LockError(f"lock regeneration requires Python {required}; running {actual}")
-    configuration = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    build_requirements = list(configuration["build-system"]["requires"])
-    with tempfile.TemporaryDirectory(prefix="breachgazette-lock-") as temporary:
-        temporary_root = Path(temporary)
-        environment = os.environ.copy()
-        environment.update(
-            {
-                "PIP_CACHE_DIR": str(temporary_root / "pip-cache"),
-                "PIP_DISABLE_PIP_VERSION_CHECK": "1",
-                "PYTHONDONTWRITEBYTECODE": "1",
-            }
-        )
-        environment_root = temporary_root / "venv"
-        venv.EnvBuilder(with_pip=True, clear=True).create(environment_root)
-        python = environment_root / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-        run(
-            [str(python), "-m", "pip", "install", f"pip=={LOCK_PIP}"],
-            environment=environment,
-        )
-        run(
-            [
-                str(python),
-                "-m",
-                "pip",
-                "install",
-                *(["--constraint", str(constraints.resolve())] if constraints else []),
-                *build_requirements,
-            ],
-            environment=environment,
-        )
-        run(
-            [
-                str(python),
-                "-m",
-                "pip",
-                "install",
-                *(["--constraint", str(constraints.resolve())] if constraints else []),
-                "--no-build-isolation",
-                "--editable",
-                f"{ROOT}[dev]",
-            ],
-            environment=environment,
-        )
-        run([str(python), "-m", "pip", "check"], environment=environment)
-        generated = frozen_requirements(python, environment=environment)
-    parse_requirements(generated.splitlines(), source="generated lock")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        dir=path.parent,
-        prefix=f".{path.name}.",
-        suffix=".tmp",
-        delete=False,
-    ) as handle:
-        temporary_path = Path(handle.name)
-        handle.write(generated)
-        handle.flush()
-        os.fsync(handle.fileno())
-    try:
-        temporary_path.replace(path)
-    except BaseException:
-        temporary_path.unlink(missing_ok=True)
-        raise
-    validate_lock(path)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="validate lock structure and pins")
-    mode.add_argument(
-        "--check-installed",
-        action="store_true",
-        help="validate the lock and compare it with the active Python environment",
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=DEFAULT_LOCK,
-        help="lock path to validate or write (default: requirements.lock)",
-    )
-    parser.add_argument(
-        "--constraints",
-        type=Path,
-        help="preserve reviewed pins during regeneration with a constraints file",
-    )
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check-installed", action="store_true")
+    mode.add_argument("--export", type=Path, help="write third-party pins with hashes")
     arguments = parser.parse_args()
     try:
         if arguments.check_installed:
-            check_installed(arguments.output)
-        elif arguments.check:
-            validate_lock(arguments.output)
+            check_installed(DEFAULT_LOCK)
         else:
-            regenerate(arguments.output, constraints=arguments.constraints)
-    except (LockError, subprocess.CalledProcessError) as error:
+            declared_requirements()
+            requirements = export_lock(DEFAULT_LOCK, hashes=True)
+            arguments.export.write_text(requirements, encoding="utf-8")
+    except (LockError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"error: {error}\n")
     return 0
 

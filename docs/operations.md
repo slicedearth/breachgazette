@@ -3,8 +3,11 @@
 ## Publication authority and analysis baselines
 
 Production publication uses only the current protected `main` revision. The
-latest CI run for that revision must have completed successfully on a push to
-`main`, with both repository identities matching this repository. Manual and
+latest push CI for that revision must have succeeded with both repository
+identities matching this repository. A merge by the built-in Actions token
+does not start push workflows. Only in the absence of push evidence, the
+same CI workflow may qualify through the [verified dependency merge
+event](dependency-policy.md#automatic-merges) for that exact revision. Manual and
 scheduled publication use the same policy as automatic publication. A release
 tag, feature-branch run or successful pull-request check is insufficient.
 The check is repeated immediately before deployment and private-state persistence
@@ -13,7 +16,8 @@ API failures stop publication. A later main push can still race a completed chec
 the checks do not provide a transaction across independent hosting services.
 
 CodeQL retains its CI and standalone configuration identities for Python and
-JavaScript/TypeScript. Both invocations run on main pushes and pull requests,
+JavaScript/TypeScript. Both invocations run on main pushes, automated
+dependency merges and pull requests,
 using separate concurrency groups and explicit historical category names.
 This compatibility arrangement refreshes retained baselines without deleting
 analysis history or changing required CI check names. It performs two analyses
@@ -349,6 +353,13 @@ but the scheduled job is inert until all of these are deliberately configured:
   `BREACHGAZETTE_STATE_APP_PRIVATE_KEY` for the repository-scoped App;
 - the Netlify settings listed below.
 
+Two recovery windows run at 17:23 UTC on Tuesday and Wednesday. A read-only
+check looks for the immediately preceding scheduled attempt on the same source
+revision, within 36 hours. Only a failed collection with an explicit temporary
+source outage marker qualifies. A successful collection, manual run, validation
+failure or failed deployment stops recovery. Each retry collects a fresh
+candidate and must pass all normal checks.
+
 Manual dispatch defaults `persist_private_state` to false. The workflow runs
 `update-cycle --promote` against the private checkout; that command verifies an
 isolated candidate before replacing the checkout contents. It commits and
@@ -535,9 +546,17 @@ The Netlify publication workflow requires:
 - `BREACHGAZETTE_DATA_REF`, its configured writable production branch;
 - `BREACHGAZETTE_SITE_URL`, the final HTTPS origin;
 - `NETLIFY_SITE_ID`, the target site identifier;
-- `NETLIFY_AUTH_TOKEN`, a dedicated token stored only as a repository secret;
+- `NETLIFY_AUTH_TOKEN`, a dedicated token stored only in the
+  `netlify-production` environment;
 - `BREACHGAZETTE_STATE_APP_CLIENT_ID`, the private state App's Client ID;
 - `BREACHGAZETTE_STATE_APP_PRIVATE_KEY`, the private state App's private key.
+
+For advance notice of expiry, set the repository variable
+`NETLIFY_TOKEN_EXPIRES_ON` to the UTC expiry date (`YYYY-MM-DD`). A separate
+Monday job fails within 15 days of expiry without reading the token or
+blocking collection. It checks the date, not the credential. Renew the token
+in Netlify, replace the environment secret and update the date together.
+Keep Actions failure notifications enabled for the schedule owner.
 
 Publication runs automatically after successful `main` CI and after a
 successful scheduled or explicitly persisted private-state update. A manual

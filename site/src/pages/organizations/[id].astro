@@ -1,8 +1,10 @@
 ---
 import Hero from "../../components/Hero.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getPublication } from "../../lib/data";
-import { label } from "../../lib/format";
+import { getAllNotifications, getPublication } from "../../lib/data";
+import { date, label } from "../../lib/format";
+
+import { noticeDate } from "../../lib/noticeDate";
 
 export function getStaticPaths() {
   return getPublication().detail_organizations.map((organization) => ({
@@ -12,25 +14,98 @@ export function getStaticPaths() {
 }
 const { organization } = Astro.props;
 const publication = getPublication();
-const notifications = publication.detail_notifications.filter((record) => record.canonical_organization_id === organization.organization_id);
-const actions = publication.regulatory_actions.filter((record) => record.canonical_organization_id === organization.organization_id);
+const base = import.meta.env.BASE_URL;
+const notifications = getAllNotifications().filter(
+  (record) => record.canonical_organization_id === organization.organization_id,
+);
+const actions = publication.regulatory_actions.filter(
+  (record) => record.canonical_organization_id === organization.organization_id,
+);
 ---
 
-<BaseLayout title={organization.canonical_name} description="Conservatively resolved organization profile." section="Organization profile">
+<BaseLayout
+  title={organization.canonical_name}
+  description="Notices, regulatory actions and source names for this organisation."
+  section="Organization profile"
+>
   <Hero
     eyebrow="Exact or reviewed identity"
     title={organization.canonical_name}
-    intro="This profile groups source-reported organization names through exact deterministic normalization or a reviewed alias. It does not infer ownership or culpability."
+    intro="Names match exactly after standardisation, or through a reviewed alias."
   />
   <section class="section shell">
     <h2>Source names and roles</h2>
-    <div class="table-wrap" tabindex="0" aria-label="Organization source names and roles table"><table><thead><tr><th>Source name</th><th>Source</th><th>Role</th><th>Resolution</th><th>Evidence</th></tr></thead><tbody>
-      {organization.aliases.map((alias) => <tr><th scope="row" data-label="Source name">{alias.source_name}</th><td data-label="Source">{label(alias.source_id)}</td><td data-label="Role">{label(alias.role)}</td><td data-label="Resolution">{label(alias.match_method)}</td><td data-label="Evidence">{alias.supporting_evidence.join("; ")}</td></tr>)}
-    </tbody></table></div>
-    <h2>Bounded source records</h2>
-    <div class="grid">
-      {notifications.map((record) => <article class="card"><span class="pill">{label(record.named_entity.role)}</span><h3><a href={`${import.meta.env.BASE_URL}notifications/${record.source_record_id}/`}>{record.jurisdiction} notification</a></h3></article>)}
-      {actions.map((record) => <article class="card"><span class="pill">{label(record.legal_status)}</span><h3><a href={`${import.meta.env.BASE_URL}matters/${record.source_record_id}/`}>{record.source_title}</a></h3></article>)}
+    <div class="table-wrap" tabindex="0" aria-label="Organization source names and roles table">
+      <table>
+        <thead
+          ><tr
+            ><th>Source name</th><th>Source</th><th>Role</th><th>Resolution</th><th>Evidence</th
+            ></tr
+          ></thead
+        ><tbody>
+          {
+            organization.aliases.map((alias) => (
+              <tr>
+                <>
+                  <th scope="row" data-label="Source name">
+                    {alias.source_name}
+                  </th>
+                  <td data-label="Source">{label(alias.source_id)}</td>
+                  <td data-label="Role">{label(alias.role)}</td>
+                  <td data-label="Resolution">{label(alias.match_method)}</td>
+                  <td data-label="Evidence">{alias.supporting_evidence.join("; ")}</td>
+                </>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
     </div>
+    {
+      notifications.length > 0 && (
+        <>
+          <h2>Notices ({notifications.length})</h2>
+          <ul class="profile-list">
+            {notifications.slice(0, 50).map((record) => {
+              const id = encodeURIComponent(record.source_record_id);
+              return (
+                <li>
+                  <a
+                    href={
+                      record.has_detail_page
+                        ? base + "notifications/" + id + "/"
+                        : base + "latest/#query=" + id + "&record=" + id
+                    }
+                  >
+                    {date(noticeDate(record))} · {record.jurisdiction}
+                  </a>
+                  <span>{label(record.named_entity.role)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <a href={base + "latest/#organisation=" + organization.organization_id}>
+            View all notices in the register
+          </a>
+        </>
+      )
+    }
+    {
+      actions.length > 0 && (
+        <>
+          <h2>Regulatory actions ({actions.length})</h2>
+          <ul class="profile-list">
+            {actions.map((record) => (
+              <li>
+                <a href={base + "matters/" + record.source_record_id + "/"}>
+                  {date(record.source_reported_event_date)} · {record.source_title}
+                </a>
+                <span>{label(record.legal_status)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )
+    }
   </section>
 </BaseLayout>

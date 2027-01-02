@@ -20,6 +20,10 @@ class SourceClientError(RuntimeError):
     """Raised when an official source cannot be retrieved or safely interpreted."""
 
 
+class TransientSourceError(SourceClientError):
+    """A later collection may succeed without changing the source adapter."""
+
+
 @dataclass(slots=True)
 class AdapterResult:
     source_id: str
@@ -99,7 +103,6 @@ class BoundedSourceClient:
     def get_bytes(self, url: str, *, accept: str) -> tuple[bytes, httpx.Headers, str]:
         self._validate_url(url)
         current = url
-        last_error: Exception | None = None
         for attempt in range(self.max_retries + 1):
             self._deadline()
             try:
@@ -118,8 +121,6 @@ class BoundedSourceClient:
                             self._validate_url(candidate)
                             current = candidate
                             continue
-                        if response.status_code == 429 or response.status_code >= 500:
-                            response.raise_for_status()
                         response.raise_for_status()
                         content_length = response.headers.get("Content-Length")
                         if content_length and int(content_length) > self.max_response_bytes:
@@ -141,11 +142,20 @@ class BoundedSourceClient:
                         return b"".join(chunks), response.headers, str(response.url)
                 raise SourceClientError("source exceeded the redirect limit")
             except (httpx.HTTPError, SourceClientError, ValueError) as exc:
-                last_error = exc
+                transient = isinstance(
+                    exc, httpx.TimeoutException | httpx.NetworkError | httpx.RemoteProtocolError
+                )
+                if isinstance(exc, httpx.HTTPStatusError):
+                    transient = exc.response.status_code in {408, 429, 500, 502, 503, 504}
+                if not transient:
+                    raise SourceClientError("official source request failed safely") from exc
                 if attempt == self.max_retries:
-                    break
+                    raise TransientSourceError("official source request failed safely") from exc
+                if isinstance(exc, httpx.HTTPStatusError) and "retry-after" in exc.response.headers:
+                    # Defer to a later cycle instead of retrying a rate-limited service here.
+                    raise TransientSourceError("official source requested a delay") from exc
                 self._sleep(min(2**attempt, 4))
-        raise SourceClientError("official source request failed safely") from last_error
+        raise SourceClientError("invalid source retry limit")
 
     def get_json(self, url: str) -> tuple[Any, httpx.Headers, str]:
         content, headers, final_url = self.get_bytes(

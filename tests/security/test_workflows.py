@@ -50,9 +50,83 @@ def test_site_install_jobs_select_the_declared_package_manager_first() -> None:
     assert checked_jobs == 3
 
 
+def test_dependency_maintenance_keeps_write_access_separate_from_pr_code() -> None:
+    text = (WORKFLOW_ROOT / "dependency-maintenance.yml").read_text()
+    workflow = yaml.safe_load(text)
+    assert set(workflow[True]) == {"schedule", "workflow_dispatch"}
+    assert "secrets." not in text
+    assert "BREACHGAZETTE_AUTO_MERGE == 'true'" in text
+    assert "BREACHGAZETTE_SCHEDULE_ENABLED == 'true'" in text
+    review = workflow["jobs"]["review"]
+    merge = workflow["jobs"]["merge"]
+    assert merge["needs"] == "review"
+    assert "github.event_name == 'schedule'" in merge["if"]
+    assert all(level == "read" for level in review["permissions"].values())
+    assert [k for k, v in merge["permissions"].items() if v == "write"] == ["contents"]
+    for job in (review, merge):
+        checkout = job["steps"][0]
+        assert checkout["uses"].startswith("actions/checkout@")
+        assert checkout["with"] == {"ref": "${{ github.sha }}", "persist-credentials": False}
+        assert not any("uses" in step for step in job["steps"][1:])
+        commands = [line for step in job["steps"][1:] for line in step["run"].splitlines()]
+        assert commands[:2] == [
+            "node .github/scripts/publication-policy.mjs",
+            "node .github/scripts/dependabot.mjs",
+        ]
+    final = merge["steps"][-1]
+    assert "steps.confirm.outputs.sha == needs.review.outputs.sha" in final["if"]
+    assert "steps.confirm.outputs.number == needs.review.outputs.number" in final["if"]
+    assert final["run"] == "node .github/scripts/dependency-merge.mjs merge"
+    for file in ("ci.yml", "codeql.yml"):
+        triggers = yaml.safe_load((WORKFLOW_ROOT / file).read_text())[True]
+        assert triggers["repository_dispatch"]["types"] == ["dependency-merged"]
+    ci = (WORKFLOW_ROOT / "ci.yml").read_text()
+    assert "node .github/scripts/dependency-merge.mjs verify" in ci
+
+
+def test_every_python_install_uses_the_same_hashed_lock() -> None:
+    installs = []
+    for file in WORKFLOW_ROOT.glob("*.yml"):
+        text = file.read_text()
+        if "pip install --no-deps --no-build-isolation -e ." not in text:
+            continue
+        installs.append(file.name)
+        assert "cache-dependency-path: uv.lock" in text
+        exporters = [
+            step["with"]
+            for job in yaml.safe_load(text)["jobs"].values()
+            for step in job.get("steps", [])
+            if step.get("uses", "").startswith("astral-sh/setup-uv@")
+        ]
+        assert len(exporters) == 1, file.name
+        exporter = exporters[0]
+        assert exporter["require-checksums"] is True
+        # uv-x86_64-unknown-linux-gnu.tar.gz, not the uncompressed binary.
+        assert (exporter["version"], exporter.get("checksum")) == (
+            "0.14.0",
+            "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
+        ), file.name
+        assert 'scripts/lock_python.py --export "$RUNNER_TEMP/requirements.txt"' in text
+        assert '--only-binary=:all: --require-hashes -r "$RUNNER_TEMP/requirements.txt"' in text
+    assert len(installs) == 5
+    policy = yaml.safe_load((WORKFLOW_ROOT.parent / "dependabot.yml").read_text())["updates"]
+    assert {p["package-ecosystem"] for p in policy} == {"uv", "npm", "github-actions"}
+    site = next(p for p in policy if p["package-ecosystem"] == "npm")
+    assert all("@playwright/test" in group["exclude-patterns"] for group in site["groups"].values())
+
+
 def test_scheduled_private_update_is_opt_in_and_candidate_gated() -> None:
     workflow = (WORKFLOW_ROOT / "scheduled-private-update.yml").read_text(encoding="utf-8")
     update_job, publish_job = workflow.split("\n  publish:\n", maxsplit=1)
+    jobs = yaml.safe_load(workflow)["jobs"]
+    assert "NETLIFY_AUTH_TOKEN" not in workflow
+    assert jobs["token-reminder"]["permissions"] == {}
+    assert "secrets." not in str(jobs["token-reminder"])
+    assert jobs["update"]["needs"] == "recovery"
+    assert "needs.recovery.outputs.retry == 'true'" in jobs["update"]["if"]
+    assert 'test "$status" -eq 75' in update_job
+    assert "Record temporary source outage" in update_job
+    assert "secrets." not in str(jobs["recovery"])
     assert "permissions:\n  actions: read\n  contents: read" in workflow
     assert "vars.BREACHGAZETTE_SCHEDULE_ENABLED == 'true'" in workflow
     assert "BREACHGAZETTE_SCHEDULE_ENABLED: ${{ vars.BREACHGAZETTE_SCHEDULE_ENABLED }}" in workflow
@@ -258,7 +332,7 @@ def test_netlify_build_is_explicit_budgeted_and_receives_only_public_output() ->
     assert "deployment-provenance.json" in workflow
     assert "Checksummed workflow provenance; not a cryptographic signature." in workflow
     assert "signed: false" in workflow
-    assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" in workflow
+    assert re.search(r"uses: actions/upload-artifact@[0-9a-f]{40}\b", workflow)
     assert "retention-days: 30" in workflow
     assert "EXPECTED_SOURCE_REVISION" in workflow
     assert ".search_manifest_binding.sha256" in workflow

@@ -42,11 +42,13 @@ The public repository contains only their contracts and empty synthetic
 catalogue fixtures.
 
 The browser-search manifest lists global facets, bounded partition metadata,
-and a deterministic hex-encoded trigram Bloom value for each partition. Bloom
-matches can create extra loads but not omit a true match. Each source/year
-partition contains at most 250 public notification records. CSV export is
-generated locally from every matching loaded partition, not only the 50 rows
-displayed.
+and a deterministic hex-encoded trigram Bloom value for each partition. Each
+partition contains at most 250 public notices. The register index contains
+search and list fields, a dictionary of repeated terms and a group per
+partition, in manifest order. It omits source notes and incident chronology.
+The notice date uses regulator submission, then public notification, then
+regulator publication. A missing date is never filled from an incident date.
+CSV export uses the verified details of all matches across all pages.
 
 All provenance-bearing records include source ID, record ID, safe official URL,
 revision, SHA-256 checksum, source completeness, retrieval time, first and last

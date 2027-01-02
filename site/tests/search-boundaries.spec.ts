@@ -77,13 +77,13 @@ for (const entry of ["input", "hash"] as const) {
         });
       }
       await expect(page.locator("[data-result-count]")).toHaveText(
-        "Source date from must be on or before source date to.",
+        "Notice date from must be on or before notice date to.",
       );
       await expect(page.locator("[data-export-results]")).toBeDisabled();
       await expect(results).not.toHaveAttribute("aria-busy", "true");
       await expect(results.locator(".notification-table tbody tr")).toHaveCount(3);
       await expect(results.locator(".pagination:visible")).toHaveCount(0);
-      await expect(results.locator(".directory-summary")).toContainText("complete published register");
+      await expect(results.locator(".directory-summary")).toContainText("1–3 of 3");
       await page.evaluate(() => {
         location.hash = "query=%C4%B0STANBUL&date_from=2025-12-01&date_to=2026-01-31";
       });
@@ -156,8 +156,10 @@ test("Python routing assets have no false negatives under the browser predicate"
   await page.locator('[name="date_from"]').fill("2025-12-01");
   await page.locator('[name="date_to"]').fill("2025-12-31");
   await expect(page.locator("[data-result-count]")).toContainText(
-    "11 matching source records",
+    "0 matching source records",
   );
+  await page.locator('[name="date_to"]').fill("2026-01-10");
+  await expect(page.locator("[data-result-count]")).toContainText("11 matching source records");
 });
 
 test("population bands and export cover every reviewed boundary", async ({
@@ -174,7 +176,9 @@ test("population bands and export cover every reviewed boundary", async ({
     ["10000_99999", 2],
     ["100000_plus", 1],
   ] as const) {
-    await page.locator('[name="population"]').selectOption(band);
+    const selected=page.locator('[name="population"]:checked');
+    if(await selected.count())await selected.uncheck();
+    await page.locator('[name="population"][value="'+band+'"]').check();
     await expect(page.locator("[data-result-count]")).toContainText(
       `${count} matching source records`,
     );
@@ -208,7 +212,7 @@ test("export is invalidated at mutation before the debounce or response", async 
   expect(csv).not.toContain("Straße Example");
   expect(csv).not.toContain("CAFÉ Example");
   await page.locator("[data-reset-filters]").click();
-  await expect(exporter).toBeDisabled();
+  await expect(exporter).toBeEnabled();
   await expect(page.locator("[data-result-count]")).toContainText(
     "no search partitions loaded",
   );

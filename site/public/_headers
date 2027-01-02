@@ -13,6 +13,9 @@
 /data/notifications/manifest.json
   Cache-Control: public, max-age=0, must-revalidate
 
+/data/register.json
+  Cache-Control: public, max-age=0, must-revalidate
+
 /data/publication.json
   Cache-Control: public, max-age=0, must-revalidate
 

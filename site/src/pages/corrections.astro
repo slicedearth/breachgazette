@@ -1,4 +1,5 @@
 ---
+import { changesFor } from "../lib/corrections";
 import Hero from "../components/Hero.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { getAllNotifications, getPublication } from "../lib/data";
@@ -11,6 +12,7 @@ const shortRevision = (revision: string | null) =>
   revision ? revision.slice(0, 12) : "First retained snapshot";
 const totalCorrections = publication.manifest.record_counts.corrections
   ?? publication.corrections.length;
+const affectedRecords=new Set(publication.corrections.map(e=>e.source_id+":"+e.record_id)).size;
 const currentRecords = new Map(
   getAllNotifications().map((record) => [
     `${record.source_id}|${record.source_record_id}`,
@@ -30,31 +32,27 @@ const recordHref = (sourceId: string, recordId: string) => {
 
 <BaseLayout title="Recent record corrections" description="Deterministic changes observed in official source records.">
   <Hero
-    eyebrow="Temporal audit trail"
-    title="Recent record corrections"
-    intro="These events describe changes first observed between complete official-source snapshots. They do not independently establish why a source changed."
+    eyebrow="Notices"
+    title="Corrections"
+    intro="Dates show when we first saw each change."
   />
   <section class="section shell">
     <div class="section-head correction-heading">
       <h2>Observed source changes</h2>
       <a href={`${import.meta.env.BASE_URL}feeds/corrections.xml`}>Subscribe to the corrections feed</a>
     </div>
-    <p class="notice correction-window">
-      Showing the {publication.corrections.length.toLocaleString()} most recently observed
-      {publication.corrections.length === 1 ? " change" : " changes"} of {totalCorrections.toLocaleString()} retained
-      {totalCorrections === 1 ? " event" : " events"}. The public page is bounded to
-      {" "}{publication.manifest.max_public_corrections.toLocaleString()} events; the Atom feed contains the latest 50.
-    </p>
+    <p class="correction-window">{publication.corrections.length} of {totalCorrections.toLocaleString()} {totalCorrections===1?"change":"changes"} · {affectedRecords} {affectedRecords===1?"record":"records"} shown</p>
     {publication.corrections.length ? (
       <ol class="correction-list">
         {publication.corrections.map((event) => {
+          const differences=changesFor(event);
           const currentRecordHref = recordHref(event.source_id, event.record_id);
           return <li id={`event-${event.event_id}`}>
             <article class="card correction-card">
               <header>
                 <span class="pill">{label(event.event_type)}</span>
                 <h3>{sourceName(event.source_id)}</h3>
-                <p>{event.reason}</p>
+                {differences.length ? <dl class="differences">{differences.map(diff=><div><dt>{diff.name}</dt><dd><del>{diff.before}</del> to <ins>{diff.after}</ins></dd></div>)}</dl> : <p>{event.event_type==="source_status_changed" ? "Absent from this complete snapshot." : "The source revised this record. Field details are unavailable."}</p>}
               </header>
               <dl class="correction-card__meta">
                 <div>
@@ -84,17 +82,17 @@ const recordHref = (sourceId: string, recordId: string) => {
                 </div>
               </dl>
               {event.limitations.length ? (
-                <div class="correction-card__limitations">
-                  <strong>Interpretation boundary</strong>
+                <details class="correction-card__limitations">
+                  <summary>Source notes</summary>
                   <ul>
                     {event.limitations.map((limitation) => <li>{limitation}</li>)}
                   </ul>
-                </div>
+                </details>
               ) : null}
             </article>
           </li>;
         })}
       </ol>
-    ) : <p class="notice">No correction events have been observed in the retained complete snapshot history.</p>}
+    ) : <p class="notice">No recorded changes.</p>}
   </section>
 </BaseLayout>

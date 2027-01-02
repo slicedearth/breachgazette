@@ -28,13 +28,13 @@ const label = position === "top"
   {currentPage > 1
     ? (
       <a class="pagination__step" href={pageHref(currentPage - 1)} rel="prev">
-        <span aria-hidden="true">←</span>
+        <span aria-hidden="true">‹</span>
         <span class="pagination__step-label">Previous</span>
       </a>
     )
     : (
       <span class="pagination__step" aria-disabled="true">
-        <span aria-hidden="true">←</span>
+        <span aria-hidden="true">‹</span>
         <span class="pagination__step-label">Previous</span>
       </span>
     )}
@@ -85,16 +85,16 @@ const label = position === "top"
     ? (
       <a class="pagination__step" href={pageHref(currentPage + 1)} rel="next">
         <span class="pagination__step-label">Next</span>
-        <span aria-hidden="true">→</span>
+        <span aria-hidden="true">›</span>
       </a>
     )
     : (
       <span class="pagination__step" aria-disabled="true">
         <span class="pagination__step-label">Next</span>
-        <span aria-hidden="true">→</span>
+        <span aria-hidden="true">›</span>
       </span>
     )}
-  {pageCount > 1 && (
+  {pageCount > 1 && position==="bottom" && (
     <div class="pagination__jump-slot" data-static-page-jump data-current-page={currentPage} data-page-count={pageCount} data-base={base}></div>
   )}
 </nav>

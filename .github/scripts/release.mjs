@@ -285,7 +285,8 @@ function runtime(source, state, dataRoot, path) {
         command("git", ["status", "--porcelain"]) === "", "Use a clean checkout at the approved source revision.");
       const branch = api(`${PREFIX}/branches/main`);
       const ci = api(`${PREFIX}/actions/workflows/ci.yml`);
-      const runs = api(`${PREFIX}/actions/workflows/ci.yml/runs?head_sha=${source}&event=push&branch=main&per_page=100`);
+      const runs = api(`${PREFIX}/actions/workflows/ci.yml/runs?head_sha=${source}&branch=main&per_page=100`);
+      requireValue(runs.total_count <= runs.workflow_runs.length, "Incomplete CI history.");
       requireTrustedPublication({ repository: REPOSITORY, revision: source, ref: "refs/heads/main",
         event: "workflow_dispatch", branch, workflow: ci, runs: runs.workflow_runs });
       privateRepository = variable("BREACHGAZETTE_DATA_REPOSITORY");

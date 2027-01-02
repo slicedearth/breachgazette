@@ -6,7 +6,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getAllNotifications, getPublication } from "../../lib/data";
 
 const publication = getPublication();
-const details = publication.detail_notifications.length ? publication.detail_notifications : getAllNotifications();
+const details = getAllNotifications();
 const records = details.filter((record) => record.source_id === "washington");
 const policy = publication.policies.washington!;
 ---
@@ -15,11 +15,11 @@ const policy = publication.policies.washington!;
   <Hero
     eyebrow="State notification data"
     title="Washington public notifications"
-    intro="The Washington Attorney General publishes source records for breaches reported as affecting more than 500 Washington residents."
-    warning="The named organization is the notifying entity in this dataset and is not necessarily the entity where the breach occurred. Counts do not automatically represent unique incidents."
+    intro="Notices filed with the Attorney General for breaches affecting more than 500 Washington residents."
+    warning="The organisation named here filed the notice. It is not necessarily the entity where the breach occurred."
   />
   <section class="section shell">
-    <NotificationTable records={records} limit={250} />
+    <NotificationTable records={records} limit={50} />
     <SourceNote href={policy.source_url} />
   </section>
 </BaseLayout>

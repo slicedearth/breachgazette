@@ -1,31 +1,22 @@
+import { decodeIndex, encodeIndex, INDEX_LIMIT } from "./registerIndex";
+import { noticeOrder } from "./noticeDate";
 import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
-import {
-  validateSearchManifest,
-  validateSearchPartition,
-} from "./searchValidation";
+import { validateSearchManifest, validateSearchPartition } from "./searchValidation";
 import { isAbsolute, join, resolve } from "node:path";
-import type {
-  Notification,
-  Publication,
-  SearchManifest,
-  SearchPartition,
-} from "./types";
+import type { Notification, Publication, SearchManifest, SearchPartition } from "./types";
 
 function dataDirectory(): string {
   const configured = process.env.BREACHGAZETTE_SITE_DATA_DIR;
   if (!configured) {
     throw new Error("BREACHGAZETTE_SITE_DATA_DIR is required");
   }
-  return isAbsolute(configured)
-    ? configured
-    : resolve(process.cwd(), configured);
+  return isAbsolute(configured) ? configured : resolve(process.cwd(), configured);
 }
 
 function readJson<T>(name: string, maxBytes = 60_000_000): T {
   const path = join(dataDirectory(), name);
-  if (statSync(path).size > maxBytes)
-    throw new Error("Publication input exceeds its byte budget");
+  if (statSync(path).size > maxBytes) throw new Error("Publication input exceeds its byte budget");
   return JSON.parse(readFileSync(path, "utf8")) as T;
 }
 
@@ -42,6 +33,7 @@ function ensureDataDirectory(): void {
   searchManifestText = undefined;
   searchPartitionCache.clear();
   notificationCache = undefined;
+  indexCache = undefined;
 }
 
 export function getPublication(): Publication {
@@ -50,10 +42,7 @@ export function getPublication(): Publication {
   const publication = readJson<Publication>("publication.json");
   const datasetClass = publication.manifest?.dataset_class;
   const testBuild = process.env.BREACHGAZETTE_TEST_BUILD === "1";
-  if (
-    datasetClass !== "real_source_data" &&
-    !(testBuild && datasetClass === "test_fixture")
-  ) {
+  if (datasetClass !== "real_source_data" && !(testBuild && datasetClass === "test_fixture")) {
     throw new Error("Production site builds require real_source_data");
   }
   if (!publication.quality?.passed) {
@@ -65,11 +54,14 @@ export function getPublication(): Publication {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   const manifest = validateSearchManifest(JSON.parse(text));
   const binding = publication.manifest.search_manifest_binding;
-  if (binding != null && (
-    binding.schema_version !== "1.0" || typeof binding.sha256 !== "string" ||
-    !/^[0-9a-f]{64}$/.test(binding.sha256) ||
-    createHash("sha256").update(bytes).digest("hex") !== binding.sha256
-  )) throw new Error("Search manifest does not belong to this publication generation");
+  if (
+    binding != null &&
+    (binding.schema_version !== "1.0" ||
+      typeof binding.sha256 !== "string" ||
+      !/^[0-9a-f]{64}$/.test(binding.sha256) ||
+      createHash("sha256").update(bytes).digest("hex") !== binding.sha256)
+  )
+    throw new Error("Search manifest does not belong to this publication generation");
   if (manifest.record_count !== publication.manifest.record_counts.notifications) {
     throw new Error("Publication and search manifest counts disagree");
   }
@@ -133,16 +125,6 @@ export function getSearchPartition(id: string): SearchPartition {
 
 let notificationCache: Notification[] | undefined;
 
-function latestSourceDate(notification: Notification): string {
-  return (
-    notification.dates
-      .map((item) => item.normalized_date)
-      .filter((value): value is string => Boolean(value))
-      .sort()
-      .at(-1) ?? "0001-01-01"
-  );
-}
-
 export function getAllNotifications(): Notification[] {
   ensureDataDirectory();
   if (notificationCache) return notificationCache;
@@ -155,10 +137,21 @@ export function getAllNotifications(): Notification[] {
       `notification partitions contain ${notifications.length} records; expected ${manifest.record_count}`,
     );
   }
-  notificationCache = notifications.sort(
-    (left, right) =>
-      latestSourceDate(right).localeCompare(latestSourceDate(left)) ||
-      right.source_record_id.localeCompare(left.source_record_id),
-  );
+  notificationCache = notifications.sort(noticeOrder);
   return notificationCache;
+}
+
+let indexCache: { body: string; sha256: string } | undefined;
+export function getRegisterIndex() {
+  const manifest = getSearchManifest();
+  if (indexCache) return indexCache;
+  const digest = createHash("sha256").update(getSearchManifestJSON()).digest("hex");
+  const body = encodeIndex(
+    manifest.partitions.map((p) => getSearchPartition(p.id).records),
+    digest,
+  );
+  if (Buffer.byteLength(body) > INDEX_LIMIT)
+    throw Error("Register index exceeds the publication budget");
+  decodeIndex(JSON.parse(body), manifest, digest);
+  return (indexCache = { body, sha256: createHash("sha256").update(body).digest("hex") });
 }

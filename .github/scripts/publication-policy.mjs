@@ -25,14 +25,17 @@ export function requireTrustedPublication({ repository, revision, ref, event, br
   const trusted = runs.filter((run) =>
     Number.isSafeInteger(run.id) && run.workflow_id === workflow.id &&
     run.path === workflow.path && run.head_sha === revision &&
-    run.event === "push" && run.head_branch === "main" &&
+    (run.event === "push" || (run.event === "repository_dispatch" &&
+      run.actor?.login === "github-actions[bot]" && run.actor.id === 41898282 &&
+      run.display_title === `Dependency CI ${revision}`)) && run.head_branch === "main" &&
     run.repository?.full_name === repository &&
     run.head_repository?.full_name === repository
   ).sort((left, right) => right.id - left.id);
-  const latest = trusted[0];
+  // A dispatch can never replace failed, pending or cancelled push evidence.
+  const latest = trusted.find(run => run.event === "push") ?? trusted[0];
   if (!latest || latest.status !== "completed" || latest.conclusion !== "success" ||
       (event === "workflow_run" && latest.id !== Number(triggerRun))) {
-    throw new Error("Publication requires the latest successful main-push CI run for this revision.");
+    throw new Error("Publication requires the latest successful protected-main CI run for this revision.");
   }
   return latest.id;
 }
@@ -48,7 +51,8 @@ export function verifyPublication(env = process.env, api = (path) => JSON.parse(
   const prefix = `repos/${REPOSITORY}`;
   const branch = api(`${prefix}/branches/main`);
   const workflow = api(`${prefix}/actions/workflows/ci.yml`);
-  const result = api(`${prefix}/actions/workflows/ci.yml/runs?head_sha=${revision}&event=push&branch=main&per_page=100`);
+  const result = api(`${prefix}/actions/workflows/ci.yml/runs?head_sha=${revision}&branch=main&per_page=100`);
+  if (result.total_count > result.workflow_runs.length) throw new Error("Incomplete CI history.");
   const run = requireTrustedPublication({
     repository: env.GITHUB_REPOSITORY, revision, ref: env.GITHUB_REF,
     event: env.GITHUB_EVENT_NAME, branch, workflow, runs: result.workflow_runs,

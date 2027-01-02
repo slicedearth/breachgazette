@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+<defs>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4.3L6 21Z"/></symbol>
+<symbol id="i-glass" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-add" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="i-export" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M14 5.5 16 3.5a4 4 0 1 1 5 6l-5.5 5.2a4.3 4.3 0 0 1-6-.2M10 18.5l-2 2a4 4 0 1 1-5-6l5.5-5.2a4.3 4.3 0 0 1 6 .2"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14.8A9 9 0 0 1 9.2 3.2a9 9 0 1 0 11.6 11.6Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3M1 12h3M12 20v3M20 12h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M7 3v4M17 3v4"/></symbol>
+<symbol id="i-rows" viewBox="0 0 24 24"><path d="M3 4h18M3 9h18M3 14h18M3 19h18"/></symbol>
+<symbol id="i-calendarpage" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M8 7h8M8 11h8M8 15h4"/></symbol>
+<symbol id="map-california" viewBox="0 0 38 38"><path fill-rule="evenodd" d="M5 1h13v12l13 15-2 3 1 4-9 2-2-5-5-2-3-5-2-2-2-6-3-4-2-5 2-3Z"/></symbol>
+<symbol id="map-massachusetts" viewBox="0 0 38 38"><path fill-rule="evenodd" d="M1 16l18-1 4-4 4 3-3 3 4 3 1 3 4-1 1-3-3-2 3 .2 2 3-1 4-6 1-3 3-2-3-1 2-3-5-19 .7Zm23 14 3-2 1 2Zm7 0 3-2 2 2-3 1Z"/></symbol>
+<symbol id="map-washington" viewBox="0 0 38 38"><path fill-rule="evenodd" d="M3 6l6 3 2 4-2 3 4-2 1-4-2-4h22v21l-9 1-7-1-4 2-4-2-4 .5-2-4-2-1 2-4-2-5Zm6-1 2 1-.5 3-2-1Z"/></symbol>
+<symbol id="map-nsw_public_notifications" viewBox="0 0 38 38"><path fill-rule="evenodd" d="M2 7h25l3-2 4 1 3-2-1 7-3 6-3 4-1 6-1 5-4-2-4 1-2-3-4-1-1-3-6-1-1-3-4-1Zm22 17 2 1-1 2-2-1Z"/></symbol>
+</defs>
+</svg>
